@@ -135,6 +135,15 @@ input:focus,textarea:focus{border-color:var(--warn)}
 .vrow{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:10px 0;border-bottom:1px solid var(--line)}
 .vrow span:first-child{color:var(--mut);font-size:12px;min-width:70px}.vrow b{flex:1;font-weight:500;word-break:break-all;font-family:ui-monospace,Menlo,monospace;font-size:14px}
 .vrow button{background:var(--card2);border-radius:10px;padding:6px 10px;font-size:12px}
+.iprow{margin:6px 16px;background:var(--card);border-radius:14px;padding:10px 12px;display:flex;gap:10px;align-items:center;width:calc(100% - 32px);text-align:left}
+.iprow .ic{width:44px;height:44px;border-radius:10px;background:var(--card2);display:grid;place-items:center;font-size:20px;flex:none;overflow:hidden}
+.iprow .ic img{width:100%;height:100%;object-fit:cover}
+.iprow .b{flex:1;min-width:0}.iprow .ip{font-family:ui-monospace,Menlo,monospace;font-size:15px;font-weight:700;color:var(--warn)}
+.iprow .nm{display:block;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.iprow small{display:block;color:var(--mut);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dot{width:9px;height:9px;border-radius:50%;flex:none}
+.conf{font-size:11px;font-weight:700;color:var(--bad);margin-left:4px}
+details.adv{margin-top:12px;background:var(--card2);border-radius:12px;padding:10px 12px}details.adv summary{color:var(--mut);font-size:14px}
+.g2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}
 .lock{font-size:46px;text-align:center;margin:26px 0 6px}
 textarea{min-height:90px;resize:vertical;line-height:1.4}
 select{appearance:none;-webkit-appearance:none}
@@ -147,6 +156,7 @@ select{appearance:none;-webkit-appearance:none}
   <div class="tabs">
     <button data-tab="home" class="on"><i>▦</i>Şantiyeler</button>
     <button data-tab="report"><i>📊</i>Rapor</button>
+    <button data-tab="ip"><i>🌐</i>IP</button>
     <button data-tab="vault"><i>🔐</i>Şifreler</button>
     <button data-tab="share"><i>⚙︎</i>Ayarlar</button>
   </div>
@@ -187,7 +197,7 @@ window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();installEvt=
 let view={tab:'home',site:null,filter:'all'};
 
 function load(){try{const d=JSON.parse(localStorage.getItem(KEY));if(d&&Array.isArray(d.sites)){fixIds(d);return d}}catch(e){}return{sites:[],updated:null}}
-function fixIds(d){d.deleted=d.deleted||[];d.vault=d.vault||[];for(const s of d.sites){s.log=s.log||[];s.items=s.items||[];s.issues=s.issues||[];s.files=s.files||[];for(const l of s.log)if(!l.id)l.id=uid()}}
+function fixIds(d){d.deleted=d.deleted||[];d.vault=d.vault||[];d.ips=d.ips||[];for(const s of d.sites){s.log=s.log||[];s.items=s.items||[];s.issues=s.issues||[];s.files=s.files||[];for(const l of s.log)if(!l.id)l.id=uid()}}
 const MEKEY='santiye-ben',SETKEY='santiye-ayar';
 let SET=(()=>{try{return Object.assign({accent:'#ffb020',theme:'dark',layout:'foto'},JSON.parse(localStorage.getItem(SETKEY)||'{}'))}catch(e){return{accent:'#ffb020',theme:'dark',layout:'foto'}}})();
 const ACCENTS=['#ffb020','#3ddc97','#4da3ff','#ff6b6b','#b18cff','#ff8a3d'];
@@ -224,9 +234,10 @@ window.cloudApply=function(st){
     const ox=new Map((s.issues||[]).map(i=>[i.id,i]));s.issues=ns.issues.map(nx=>Object.assign(ox.get(nx.id)||{},nx));
     const of=new Map((s.files||[]).map(i=>[i.id,i]));s.files=(ns.files||[]).map(nf=>Object.assign(of.get(nf.id)||{},nf));
     s.log=ns.log;s.name=ns.name;s.photo=ns.photo;s.photoAt=ns.photoAt;s.created=ns.created;return s});
+  {const oi=new Map((db.ips||[]).map(v=>[v.id,v]));db.ips=(st.ips||[]).map(n=>Object.assign(oi.get(n.id)||{},n))}
   {const ov=new Map((db.vault||[]).map(v=>[v.id,v]));db.vault=(st.vault||[]).map(nv=>Object.assign(ov.get(nv.id)||{},nv));if(db.vaultMeta&&st.vaultMeta&&db.vaultMeta.salt!==st.vaultMeta.salt)vLock();db.vaultMeta=st.vaultMeta||null;if(VK)vDecryptAll().then(()=>{if(view.tab==='vault')render(true)})}
   if(view.site&&!site(view.site))view.site=null;
-  try{localStorage.setItem(CACHEKEY,JSON.stringify(db))}catch(e){try{localStorage.setItem(CACHEKEY,JSON.stringify({...db,sites:db.sites.map(s=>({...s,photo:'',issues:s.issues.map(x=>({...x,photo:''})),files:(s.files||[]).map(x=>({...x,photo:''}))}))}))}catch(e2){}}
+  try{localStorage.setItem(CACHEKEY,JSON.stringify(db))}catch(e){try{localStorage.setItem(CACHEKEY,JSON.stringify({...db,ips:(db.ips||[]).map(x=>({...x,photo:''})),sites:db.sites.map(s=>({...s,photo:'',issues:s.issues.map(x=>({...x,photo:''})),files:(s.files||[]).map(x=>({...x,photo:''}))}))}))}catch(e2){}}
   render(true);
 };
 window.cloudState=()=>{if(!$('#sheet').classList.contains('open')||true)render(true)};
@@ -243,6 +254,7 @@ function render(keep){
   else if(view.tab==='home'){view.site=null;a.innerHTML=renderHome()}
   else if(view.tab==='report')a.innerHTML=renderReport();
   else if(view.tab==='vault')a.innerHTML=renderVault();
+  else if(view.tab==='ip')a.innerHTML=renderIP();
   else a.innerHTML=renderShare();
   if(!keep)window.scrollTo(0,0);
 }
@@ -268,7 +280,7 @@ function renderHome(){
 
 function renderSite(s){
   const st=stats(s.items),lt=s.log.length?s.log[s.log.length-1].t:null;
-  let h=`<div class="top"><h1><button class="back" data-act="home">‹</button><span>${esc(s.name)}</span></h1><span style="display:flex;gap:8px">${s.photo?'':'<button class="ibtn" data-act="sitePhoto" aria-label="Fotoğraf ekle">📷</button>'}<button class="ibtn" data-act="editSite" aria-label="Şantiye ayarları">⋯</button></span></div>`+statusChip();
+  let h=`<div class="top"><h1><button class="back" data-act="home">‹</button><span>${esc(s.name)}</span></h1><span style="display:flex;gap:8px"><button class="ibtn" data-act="siteIP" aria-label="IP tablosu">🌐</button>${s.photo?'':'<button class="ibtn" data-act="sitePhoto" aria-label="Fotoğraf ekle">📷</button>'}<button class="ibtn" data-act="editSite" aria-label="Şantiye ayarları">⋯</button></span></div>`+statusChip();
   if(s.photo)h+=`<div class="banner"><img src="${s.photo}" alt=""><button data-act="sitePhoto">📷 Değiştir</button></div>`;
   const ic=openIss(s).length;
   h+=`<div class="seg"><button data-act="sub" data-v="items" class="${!view.sub||view.sub==='items'?'on':''}">İşler</button><button data-act="sub" data-v="issues" class="${view.sub==='issues'?'on':''}">Sorunlar${ic?` <span class="badge">${ic}</span>`:''}</button><button data-act="sub" data-v="files" class="${view.sub==='files'?'on':''}">Dosyalar</button></div>`;
@@ -338,6 +350,114 @@ function photoView(s,f){
     sh.querySelector('#pShare').onclick=async()=>{try{const b=await (await fetch(f.photo)).blob();const file=new File([b],`${(f.title||s.name).replace(/[^\wçğıöşüÇĞİÖŞÜ -]+/g,'')||'foto'}.jpg`,{type:'image/jpeg'});if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file]});return}const a=document.createElement('a');a.href=f.photo;a.download=file.name;a.click()}catch(e){if(e.name!=='AbortError')toast('Paylaşılamadı')}};
   });
 }
+
+/* ---------- IP tablosu ---------- */
+const DEVT=[['cam','📷','Kamera'],['ap','📶','Access Point'],['sw','🔀','Switch'],['nvr','💾','NVR / Kayıt'],['rtr','🛜','Router / Modem'],['fw','🛡️','Firewall'],['srv','🖥️','Sunucu / PC'],['prn','🖨️','Yazıcı'],['acc','🚪','Geçiş kontrol'],['oth','🔧','Diğer']];
+const DT=Object.fromEntries(DEVT.map(([k,i,l])=>[k,{i,l}]));
+const STAT={ok:['var(--ok)','Aktif'],bad:['var(--bad)','Arızalı'],plan:['#8a94a8','Planlı']};
+const ipNum=ip=>{const m=String(ip||'').trim().match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/);if(!m)return null;const a=m.slice(1).map(Number);if(a.some(x=>x>255))return null;return((a[0]*256+a[1])*256+a[2])*256+a[3]};
+const numIp=n=>[n>>>24&255,n>>>16&255,n>>>8&255,n&255].join('.');
+const ipGroupKey=x=>x.cat==='customer'?'c:'+lower(x.owner||''):'s:'+(x.siteId||'');
+const ipGroupName=x=>x.cat==='customer'?(x.owner||'İsimsiz müşteri'):((site(x.siteId)||{}).name||'Şantiyesiz');
+function ipConflicts(){const m=new Map(),c=new Set();for(const x of db.ips||[]){if(!x.ip)continue;const k=ipGroupKey(x)+'|'+x.ip.trim();if(m.has(k)){c.add(x.id);c.add(m.get(k))}else m.set(k,x.id)}return c}
+function nextFreeIP(cat,siteId,owner,type){const same=(db.ips||[]).filter(x=>x.cat===cat&&(cat==='site'?x.siteId===siteId:lower(x.owner)===lower(owner)));
+  const used=new Set(same.map(x=>ipNum(x.ip)).filter(n=>n!==null));const pool=same.filter(x=>x.type===type&&ipNum(x.ip)!==null);const base=(pool.length?pool:same).map(x=>ipNum(x.ip)).filter(n=>n!==null).sort((a,b)=>a-b);
+  if(!base.length)return '';let n=base[base.length-1]+1;while(used.has(n)&&(n&255)<254)n++;return (n&255)<255?numIp(n):''}
+function renderIP(){
+  const cat=view.ipcat||'site',tf=view.iptype||'all',q=lower(view.ipq||''),conf=ipConflicts();
+  const all=(db.ips||[]).filter(x=>(x.cat||'site')===cat&&(!view.ipSite||x.siteId===view.ipSite));
+  let h=`<div class="top"><h1><span>IP Tablosu</span></h1><span style="display:flex;gap:8px"><button class="ibtn" data-act="ipBulk" aria-label="Toplu ekle">⋯</button><button class="ibtn" data-act="ipAdd" aria-label="IP ekle">＋</button></span></div>`;
+  h+=`<div class="seg" style="margin-top:0"><button data-act="ipCat" data-v="site" class="${cat==='site'?'on':''}">🏗️ Şantiyeler (${(db.ips||[]).filter(x=>(x.cat||'site')==='site').length})</button><button data-act="ipCat" data-v="customer" class="${cat==='customer'?'on':''}">👔 Müşteriler (${(db.ips||[]).filter(x=>x.cat==='customer').length})</button></div>`;
+  if(view.ipSite)h+=`<div style="padding:6px 16px 0"><button class="chip" data-act="ipSiteClear">🏗️ ${esc((site(view.ipSite)||{}).name||'')} ✕</button></div>`;
+  const types=DEVT.filter(([k])=>all.some(x=>x.type===k));
+  h+=`<div class="chips"><button data-act="ipType" data-t="all" class="${tf==='all'?'on':''}">Tümü (${all.length})</button>${types.map(([k,i,l])=>`<button data-act="ipType" data-t="${k}" class="${tf===k?'on':''}">${i} ${l} (${all.filter(x=>x.type===k).length})</button>`).join('')}${all.some(x=>x.status==='bad')?`<button data-act="ipType" data-t="bad" class="${tf==='bad'?'on':''}">🔴 Arızalı</button>`:''}${conf.size?`<button data-act="ipType" data-t="conf" class="${tf==='conf'?'on':''}">⚠ Çakışan</button>`:''}</div>`;
+  h+=`<div style="padding:4px 16px"><input id="ipQ" placeholder="🔍 Ara: IP, ad, konum, MAC, model…" value="${esc(view.ipq||'')}" autocapitalize="off"></div>`;
+  let list=all;if(tf==='bad')list=list.filter(x=>x.status==='bad');else if(tf==='conf')list=list.filter(x=>conf.has(x.id));else if(tf!=='all')list=list.filter(x=>x.type===tf);
+  if(q)list=list.filter(x=>lower([x.ip,x.name,x.loc,x.mac,x.model,x.serial,x.vlan,x.port,x.note,DT[x.type]?.l,ipGroupName(x)].join(' ')).includes(q));
+  if(!list.length)return h+`<div class="empty">${(db.ips||[]).length?'Bu görünümde kayıt yok.':'Henüz IP kaydı yok.<br>＋ ile tek tek, ⋯ ile toplu ekleyin.<br><span style="font-size:13px">Örn: Konak şantiyesi · Kamera · 192.168.1.101 · Kat 2 koridor</span>'}</div>`;
+  const groups=new Map();for(const x of list){const k=ipGroupName(x);if(!groups.has(k))groups.set(k,[]);groups.get(k).push(x)}
+  for(const [k,arr] of [...groups].sort((a,b)=>a[0].localeCompare(b[0],'tr'))){
+    arr.sort((a,b)=>(ipNum(a.ip)??4e9)-(ipNum(b.ip)??4e9));
+    h+=`<div class="sec"><span>${esc(k)}</span><span>${arr.length} cihaz</span></div>`;
+    for(const x of arr){const st=STAT[x.status||'ok'];h+=`<button class="iprow" data-act="ipOpen" data-id="${x.id}"><span class="ic">${x.photo?`<img src="${x.photo}" alt="" loading="lazy">`:(DT[x.type]||DT.oth).i}</span><span class="b"><span class="ip">${esc(x.ip||'—')}</span>${conf.has(x.id)?'<span class="conf">⚠ çakışma</span>':''}<span class="nm">${esc(x.name||DT[x.type]?.l||'')}</span><small>${x.loc?'📍 '+esc(x.loc):''}${x.vlan?' · VLAN '+esc(x.vlan):''}${x.port?' · Port '+esc(x.port):''}</small></span><span class="dot" style="background:${st[0]}" title="${st[1]}"></span></button>`}
+  }
+  h+=`<div class="qrow" style="margin:12px 16px"><button data-act="ipCsv">📄 Excel (CSV)</button><button data-act="ipShare">⇪ Listeyi paylaş</button></div>`;
+  return h;
+}
+function ipOwners(){return [...new Set([...(db.ips||[]).map(x=>x.owner),...(db.vault||[]).map(x=>x.owner)].filter(Boolean))].sort((a,b)=>a.localeCompare(b,'tr'))}
+function ipForm(x,preset){const v=x||preset||{};const cat=v.cat||view.ipcat||'site';
+  openSheet(`<h3>${x?'IP kaydını düzenle':'Yeni IP kaydı'}</h3>
+  <div class="opt" id="iCat"><button data-v="site" class="${cat==='site'?'on':''}">🏗️ Şantiye</button><button data-v="customer" class="${cat==='customer'?'on':''}">👔 Müşteri</button></div>
+  <div id="iSiteW"><label>Şantiye</label><select id="iSite">${db.sites.map(s2=>`<option value="${s2.id}" ${(v.siteId||view.ipSite||view.site)===s2.id?'selected':''}>${esc(s2.name)}</option>`).join('')}</select></div>
+  <div id="iOwnW"><label>Müşteri</label><input id="iOwn" list="iOwners" value="${esc(v.owner||'')}" placeholder="Örn: ABC Lojistik"><datalist id="iOwners">${ipOwners().map(o=>`<option value="${esc(o)}">`).join('')}</datalist></div>
+  <label>Cihaz türü</label><div class="sugg" id="iType">${DEVT.map(([k,i,l])=>`<button data-t="${k}" class="${(v.type||'cam')===k?'on':''}" style="${(v.type||'cam')===k?'background:var(--warn);color:#111':''}">${i} ${l}</button>`).join('')}</div>
+  <label>IP adresi</label><div class="inrow"><input id="iIp" inputmode="decimal" autocapitalize="off" placeholder="192.168.1.101" value="${esc(v.ip||'')}"><button class="ibtn" id="iNext" title="Sıradaki boş IP">⏭</button></div><div class="listen" id="iIpSt"></div>
+  <label>Cihaz adı</label><input id="iName" placeholder="Örn: K-12 Lobi girişi" value="${esc(v.name||'')}">
+  <label>Konum</label><input id="iLoc" placeholder="Örn: Kat 2 – Oda 21, tavan" value="${esc(v.loc||'')}">
+  <label>Konum fotoğrafı</label><div class="pv" id="iPv">${v.photo?`<img src="${v.photo}">`:''}</div><div class="qrow"><button id="iPh">📷 Fotoğraf çek / seç</button><button id="iPhX" style="color:var(--bad)">Kaldır</button></div>
+  <label>Durum</label><div class="opt" id="iSt">${Object.entries(STAT).map(([k,[c,l]])=>`<button data-v="${k}" class="${(v.status||'ok')===k?'on':''}">${l}</button>`).join('')}</div>
+  <details class="adv" ${v.mac||v.vlan||v.port||v.model||v.gw?'open':''}><summary>Ağ ve cihaz detayları</summary>
+  <div class="g2"><div><label>Ağ geçidi</label><input id="iGw" inputmode="decimal" placeholder="192.168.1.1" value="${esc(v.gw||'')}"></div><div><label>Alt ağ maskesi</label><input id="iMask" inputmode="decimal" placeholder="255.255.255.0" value="${esc(v.mask||'')}"></div>
+  <div><label>VLAN</label><input id="iVlan" inputmode="numeric" value="${esc(v.vlan||'')}"></div><div><label>Switch / port</label><input id="iPort" placeholder="SW1 / 12" value="${esc(v.port||'')}"></div></div>
+  <label>MAC adresi</label><input id="iMac" autocapitalize="characters" placeholder="AA:BB:CC:DD:EE:FF" value="${esc(v.mac||'')}">
+  <div class="g2"><div><label>Marka / model</label><input id="iModel" placeholder="Hikvision DS-2CD…" value="${esc(v.model||'')}"></div><div><label>Seri no</label><input id="iSerial" value="${esc(v.serial||'')}"></div></div></details>
+  <label>Not</label><textarea id="iNote" style="min-height:60px">${esc(v.note||'')}</textarea>
+  <button class="btn" id="iOk">Kaydet</button>${x?'<div class="qrow"><button id="iCopy">⧉ Benzerini ekle</button><button id="iDel" style="color:var(--bad)">Sil</button></div>':''}`,sh=>{
+    let c=cat,type=v.type||'cam',stt=v.status||'ok',ph=v.photo||'';const $$=q=>sh.querySelector(q);
+    const upd=()=>{sh.querySelectorAll('#iCat button').forEach(b=>b.classList.toggle('on',b.dataset.v===c));$$('#iSiteW').style.display=c==='site'?'':'none';$$('#iOwnW').style.display=c==='site'?'none':''};upd();
+    sh.querySelectorAll('#iCat button').forEach(b=>b.onclick=()=>{c=b.dataset.v;upd();chk()});
+    sh.querySelectorAll('#iType button').forEach(b=>b.onclick=()=>{type=b.dataset.t;sh.querySelectorAll('#iType button').forEach(z=>{const on=z===b;z.style.background=on?'var(--warn)':'';z.style.color=on?'#111':''})});
+    sh.querySelectorAll('#iSt button').forEach(b=>b.onclick=()=>{stt=b.dataset.v;sh.querySelectorAll('#iSt button').forEach(z=>z.classList.toggle('on',z===b))});
+    const ipIn=$$('#iIp'),st=$$('#iIpSt');
+    const chk=()=>{const ip=ipIn.value.trim();if(!ip){st.textContent='';return}if(ipNum(ip)===null){st.textContent='⚠ Geçersiz IP biçimi';return}
+      const k=(c==='customer'?'c:'+lower($$('#iOwn').value.trim()):'s:'+$$('#iSite').value)+'|'+ip;const d=(db.ips||[]).find(z=>z!==x&&ipGroupKey(z)+'|'+(z.ip||'').trim()===k);st.textContent=d?`⚠ Bu IP zaten kayıtlı: ${d.name||DT[d.type]?.l||''}`:''};
+    ipIn.oninput=chk;$$('#iSite').onchange=chk;$$('#iOwn').oninput=chk;chk();
+    $$('#iNext').onclick=()=>{const n=nextFreeIP(c,$$('#iSite').value,$$('#iOwn').value.trim(),type);if(n){ipIn.value=n;chk()}else toast('Önce bu şantiye/müşteri için bir IP girin')};
+    $$('#iPh').onclick=()=>pickPhoto(1000,d=>{ph=d;$$('#iPv').innerHTML=`<img src="${d}">`});$$('#iPhX').onclick=()=>{ph='';$$('#iPv').innerHTML=''};
+    const collect=()=>({cat:c,siteId:c==='site'?$$('#iSite').value:'',owner:c==='customer'?$$('#iOwn').value.trim():'',type,status:stt,ip:ipIn.value.trim(),name:$$('#iName').value.trim(),loc:$$('#iLoc').value.trim(),photo:ph,gw:$$('#iGw').value.trim(),mask:$$('#iMask').value.trim(),vlan:$$('#iVlan').value.trim(),port:$$('#iPort').value.trim(),mac:$$('#iMac').value.trim().toUpperCase(),model:$$('#iModel').value.trim(),serial:$$('#iSerial').value.trim(),note:$$('#iNote').value.trim()});
+    $$('#iOk').onclick=()=>{const d=collect();if(!d.ip&&!d.name)return toast('IP veya cihaz adı girin');if(d.cat==='site'&&!d.siteId)return toast('Önce bir şantiye ekleyin');if(d.cat==='customer'&&!d.owner)return toast('Müşteri adını yazın');
+      db.ips=db.ips||[];if(x)Object.assign(x,d,{updated:Date.now()});else db.ips.push({id:uid(),...d,by:ME(),t:Date.now(),updated:Date.now()});
+      view.ipcat=d.cat;save();closeSheet();render(true);toast('Kaydedildi')};
+    if(x){$$('#iDel').onclick=()=>{if(!confirm('Bu IP kaydı silinsin mi?'))return;tomb(x.id);db.ips=db.ips.filter(z=>z!==x);save();closeSheet();render(true)};
+      $$('#iCopy').onclick=()=>{const d=collect();closeSheet();setTimeout(()=>ipForm(null,{...d,ip:nextFreeIP(d.cat,d.siteId,d.owner,d.type),name:'',photo:'',mac:'',serial:''}),240)}}
+  });
+}
+function ipOpen(x){const T=DT[x.type]||DT.oth,st=STAT[x.status||'ok'];
+  const row=(l,v,copy)=>v?`<div class="vrow"><span>${l}</span><b>${esc(v)}</b>${copy?`<button data-copy="${esc(v)}">Kopyala</button>`:''}</div>`:'';
+  openSheet(`${x.photo?`<div class="viewer"><img src="${x.photo}" alt=""></div>`:''}<h3 style="margin-top:10px">${T.i} ${esc(x.name||T.l)}</h3><div class="mut" style="font-size:13px">${esc(ipGroupName(x))} · ${T.l} · <span style="color:${st[0]}">● ${st[1]}</span></div>
+  ${row('IP',x.ip,1)}${row('Konum',x.loc)}${row('Ağ geçidi',x.gw,1)}${row('Maske',x.mask)}${row('VLAN',x.vlan)}${row('Switch/port',x.port)}${row('MAC',x.mac,1)}${row('Model',x.model)}${row('Seri no',x.serial,1)}${x.note?`<div class="vrow"><span>Not</span><b style="font-family:inherit;white-space:pre-wrap">${esc(x.note)}</b></div>`:''}
+  <div class="mut" style="font-size:12px;margin-top:8px">${x.by?esc(x.by)+' ekledi · ':''}${fmt(x.t)}${x.updated!==x.t?' · güncellendi '+fmtShort(x.updated):''}</div>
+  ${x.ip&&ipNum(x.ip)!==null?`<a class="btn sec2" href="http://${esc(x.ip)}" target="_blank" rel="noopener" style="text-decoration:none">🌐 Cihaz arayüzünü aç (aynı ağdayken)</a>`:''}<button class="btn" id="oEd">✎ Düzenle</button>`,sh=>{
+    sh.querySelectorAll('[data-copy]').forEach(b=>b.onclick=()=>navigator.clipboard.writeText(b.dataset.copy).then(()=>toast('Kopyalandı')).catch(()=>toast(b.dataset.copy)));
+    sh.querySelector('#oEd').onclick=()=>{closeSheet();setTimeout(()=>ipForm(x),240)}});
+}
+function ipBulk(){const cat=view.ipcat||'site';
+  openSheet(`<h3>Toplu IP ekle</h3><div class="mut" style="font-size:13px">Örn: 20 kamera için 192.168.1.101 – 120 aralığı, adları K-01, K-02… olur.</div>
+  <div class="opt" id="bCat"><button data-v="site" class="${cat==='site'?'on':''}">🏗️ Şantiye</button><button data-v="customer" class="${cat==='customer'?'on':''}">👔 Müşteri</button></div>
+  <div id="bSiteW"><label>Şantiye</label><select id="bSite">${db.sites.map(s2=>`<option value="${s2.id}" ${(view.ipSite||view.site)===s2.id?'selected':''}>${esc(s2.name)}</option>`).join('')}</select></div>
+  <div id="bOwnW"><label>Müşteri</label><input id="bOwn" list="bOwners"><datalist id="bOwners">${ipOwners().map(o=>`<option value="${esc(o)}">`).join('')}</datalist></div>
+  <label>Cihaz türü</label><select id="bType">${DEVT.map(([k,i,l])=>`<option value="${k}">${i} ${l}</option>`).join('')}</select>
+  <div class="g2"><div><label>Başlangıç IP</label><input id="bFrom" inputmode="decimal" placeholder="192.168.1.101"></div><div><label>Adet</label><input id="bCount" inputmode="numeric" placeholder="20"></div></div>
+  <div class="g2"><div><label>Ad öneki</label><input id="bPre" placeholder="K-"></div><div><label>İlk numara</label><input id="bStart" inputmode="numeric" placeholder="1"></div></div>
+  <label>Ortak konum (isteğe bağlı)</label><input id="bLoc" placeholder="Örn: 2. kat">
+  <div class="listen" id="bPrev"></div><button class="btn" id="bOk">Ekle</button>`,sh=>{
+    let c=cat;const $$=q=>sh.querySelector(q);const upd=()=>{sh.querySelectorAll('#bCat button').forEach(b=>b.classList.toggle('on',b.dataset.v===c));$$('#bSiteW').style.display=c==='site'?'':'none';$$('#bOwnW').style.display=c==='site'?'none':''};upd();
+    sh.querySelectorAll('#bCat button').forEach(b=>b.onclick=()=>{c=b.dataset.v;upd()});
+    const plan=()=>{const f=ipNum($$('#bFrom').value.trim()),n=Math.min(254,parseInt($$('#bCount').value)||0),st=parseInt($$('#bStart').value)||1,pre=$$('#bPre').value;if(f===null||!n)return null;
+      const w=String(st+n-1).length<2?2:String(st+n-1).length;return Array.from({length:n},(_,i)=>({ip:numIp(f+i),name:pre?pre+String(st+i).padStart(w,'0'):''}))};
+    const prev=()=>{const p=plan();$$('#bPrev').textContent=p?`${p.length} kayıt: ${p[0].ip}${p[0].name?' ('+p[0].name+')':''} … ${p[p.length-1].ip}${p[p.length-1].name?' ('+p[p.length-1].name+')':''}`:''};
+    sh.querySelectorAll('input').forEach(i=>i.addEventListener('input',prev));
+    $$('#bOk').onclick=()=>{const p=plan();if(!p)return toast('Başlangıç IP ve adet girin');const siteId=c==='site'?$$('#bSite').value:'',owner=c==='customer'?$$('#bOwn').value.trim():'';if(c==='customer'&&!owner)return toast('Müşteri adını yazın');if(c==='site'&&!siteId)return toast('Önce bir şantiye ekleyin');
+      const type=$$('#bType').value,loc=$$('#bLoc').value.trim(),now=Date.now();db.ips=db.ips||[];
+      p.forEach((o,i)=>db.ips.push({id:uid(),cat:c,siteId,owner,type,status:'ok',ip:o.ip,name:o.name,loc,photo:'',gw:'',mask:'',vlan:'',port:'',mac:'',model:'',serial:'',note:'',by:ME(),t:now+i,updated:now+i}));
+      view.ipcat=c;view.iptype='all';save();closeSheet();render(true);toast(p.length+' IP kaydı eklendi')};
+  });
+}
+function ipCsv(){const rows=[['Tür','Şantiye/Müşteri','Cihaz','Ad','IP','Konum','Durum','Ağ geçidi','Maske','VLAN','Switch/port','MAC','Model','Seri no','Not','Ekleyen','Tarih']];
+  for(const x of (db.ips||[]).slice().sort((a,b)=>ipGroupName(a).localeCompare(ipGroupName(b),'tr')||(ipNum(a.ip)??4e9)-(ipNum(b.ip)??4e9)))rows.push([x.cat==='customer'?'Müşteri':'Şantiye',ipGroupName(x),DT[x.type]?.l||'',x.name,x.ip,x.loc,STAT[x.status||'ok'][1],x.gw,x.mask,x.vlan,x.port,x.mac,x.model,x.serial,x.note,x.by,fmt(x.t)]);
+  download(`ip-tablosu-${stamp()}.csv`,'\ufeff'+rows.map(r=>r.map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(';')).join('\n'),'text/csv')}
+function ipShareText(){const cat=view.ipcat||'site';const list=(db.ips||[]).filter(x=>(x.cat||'site')===cat&&(!view.ipSite||x.siteId===view.ipSite));const g=new Map();for(const x of list){const k=ipGroupName(x);if(!g.has(k))g.set(k,[]);g.get(k).push(x)}
+  let t=`🌐 IP TABLOSU – ${fmt(Date.now())}\n`;for(const [k,a] of g){t+=`\n${cat==='site'?'🏗️':'👔'} ${k}\n`;for(const x of a.sort((p,q)=>(ipNum(p.ip)??4e9)-(ipNum(q.ip)??4e9)))t+=`  ${x.ip||'—'}  ${DT[x.type]?.i||''} ${x.name||DT[x.type]?.l||''}${x.loc?' · '+x.loc:''}\n`}return t}
 
 /* ---------- Şifre kasası (AES-GCM, cihazda şifrelenir) ---------- */
 let VK=null,VDEC=new Map(),vTimer=null;
@@ -617,6 +737,7 @@ function demo(){
   db.sites.push(mk('Şantiye 1 – Merkez Ofis',[['Kamera montajı',40,34],['Switch montajı',10,7],['Access Point',20,8],['NVR kurulumu',2,2]]));
   db.sites.push(mk('Şantiye 2 – Depo',[['Kamera montajı',24,10],['Kablo çekimi',850,320],['Switch montajı',4,1]]));
   db.sites[0].issues=[{id:uid(),t:now-36e5,by:'Örnek',status:'open',type:'issue',text:'Tava imalatı olmadığı için kamera takılamadı',loc:'Kat 2 – Oda 21',itemId:db.sites[0].items[0].id,updated:now-36e5},{id:uid(),t:now-2*d,by:'Örnek',status:'open',type:'rem',text:'Switch kabini anahtarı yönetimden alınacak',loc:'Zemin kat',itemId:'',updated:now-2*d}];
+  db.ips=[...['101','102','103','104'].map((n,i)=>({id:uid(),cat:'site',siteId:db.sites[0].id,owner:'',type:'cam',status:i===2?'bad':'ok',ip:'192.168.1.'+n,name:'K-0'+(i+1),loc:['Lobi girişi','Kat 1 koridor','Otopark','Kat 2 – Oda 21'][i],photo:'',gw:'192.168.1.1',mask:'255.255.255.0',vlan:'20',port:'SW1 / '+(i+1),mac:'',model:'Hikvision DS-2CD2143',serial:'',note:'',by:'Örnek',t:now-i,updated:now-i})),{id:uid(),cat:'site',siteId:db.sites[0].id,owner:'',type:'ap',status:'ok',ip:'192.168.1.51',name:'AP-01',loc:'Kat 1 tavan',photo:'',gw:'',mask:'',vlan:'30',port:'SW1 / 20',mac:'',model:'Ubiquiti U6 Lite',serial:'',note:'',by:'Örnek',t:now,updated:now},{id:uid(),cat:'customer',siteId:'',owner:'ABC Lojistik',type:'nvr',status:'ok',ip:'10.0.0.20',name:'NVR ana',loc:'Server odası',photo:'',gw:'10.0.0.1',mask:'',vlan:'',port:'',mac:'',model:'',serial:'',note:'',by:'Örnek',t:now,updated:now}];
   save();render();toast('Örnek veriler eklendi (Paylaş > Tümünü sil ile temizlenir)');
 }
 
@@ -659,6 +780,8 @@ function mergeData(inc){
     for(const it of s.items){const ls=s.log.filter(l=>l.itemId===it.id);if(ls.length)it.done=Math.max(0,ls.reduce((a,l)=>a+(+l.delta||0),0));it.updated=Math.max(it.updated||0,...ls.map(l=>l.t))}}
   if(!db.vaultMeta&&inc.vaultMeta)db.vaultMeta=inc.vaultMeta;
   if(db.vaultMeta&&inc.vaultMeta&&db.vaultMeta.salt===inc.vaultMeta.salt){db.vault=db.vault||[];for(const x of inc.vault||[]){if(dead.has(x.id))continue;const cur=db.vault.find(z=>z.id===x.id);if(!cur){db.vault.push({...x});nIss++}else if((x.updated||0)>(cur.updated||0))Object.assign(cur,x)}}
+  db.ips=db.ips||[];for(const x of inc.ips||[]){const sid=x.siteId?mapS(x.siteId):'';if(dead.has(x.id))continue;const cur=db.ips.find(z=>z.id===x.id);if(!cur){db.ips.push({...x,siteId:sid});nIss++}else if((x.updated||0)>(cur.updated||0))Object.assign(cur,x,{siteId:sid})}
+  db.ips=db.ips.filter(x=>!dead.has(x.id));
   db.vault=(db.vault||[]).filter(x=>!dead.has(x.id));for(const s of db.sites)s.files=(s.files||[]).filter(x=>!dead.has(x.id));
   const from=inc.sender||'İsimsiz';(db.syncs=db.syncs||{})[from]=Date.now();
   save();return{nSite,nItem,nIss,fresh,from};
@@ -668,7 +791,7 @@ function mergeReport(m){
   const ppl=Object.keys(by);
   let h=`<h3>✓ Eşitleme tamam</h3><div class="mut">Gönderen: <b style="color:var(--tx)">${esc(m.from)}</b> · ${fmt(Date.now())}</div>`;
   if(!m.fresh.length&&!m.nSite&&!m.nItem&&!m.nIss)h+=`<div class="help" style="margin:12px 0">Yeni kayıt yok. Bu dosyadaki her şey zaten sizde vardı (aynı kayıt iki kez sayılmaz).</div>`;
-  else{h+=`<div class="help" style="margin:12px 0">${m.fresh.length} yeni kayıt${m.nSite?`, ${m.nSite} yeni şantiye`:''}${m.nItem?`, ${m.nItem} yeni kalem`:''}${m.nIss?`, ${m.nIss} sorun/dosya/şifre kaydı`:''} geldi.</div>`;
+  else{h+=`<div class="help" style="margin:12px 0">${m.fresh.length} yeni kayıt${m.nSite?`, ${m.nSite} yeni şantiye`:''}${m.nItem?`, ${m.nItem} yeni kalem`:''}${m.nIss?`, ${m.nIss} sorun/dosya/IP/şifre kaydı`:''} geldi.</div>`;
     for(const p of ppl){const x=by[p];h+=`<div class="sec" style="padding:8px 2px 4px"><span>${esc(p)}</span><span>${x.n} kayıt · ${x.q>=0?'+':''}${x.q} adet</span></div><div class="log" style="margin:0">${x.rows.slice(-15).reverse().map(l=>logRow(l,l.sn)).join('')}</div>`}}
   h+=`<button class="btn" id="mOk">Tamam</button><div class="mut" style="margin-top:10px;font-size:12px">İpucu: Herkesin aynı güncel veriyle devam etmesi için şimdi Paylaş > Gönder ile güncel dosyayı ekibe geri gönderin.</div>`;
   openSheet(h,sh=>sh.querySelector('#mOk').onclick=closeSheet);
@@ -735,6 +858,15 @@ document.addEventListener('click',e=>{
     case'editNote':noteForm(s,s.files.find(f=>f.id===el.dataset.id));break;
     case'addPhotos':pickPhotos(1280,list=>{for(const d of list)(s.files=s.files||[]).push({id:uid(),folder:view.folder||'Genel',type:'photo',title:'',text:'',photo:d,by:ME(),t:Date.now(),updated:Date.now()});save();render(true);toast(list.length+' fotoğraf eklendi')});break;
     case'viewPhoto':photoView(s,s.files.find(f=>f.id===el.dataset.id));break;
+    case'ipCat':view.ipcat=el.dataset.v;view.iptype='all';render(true);break;
+    case'ipType':view.iptype=el.dataset.t;render(true);break;
+    case'ipAdd':ipForm();break;
+    case'ipBulk':ipBulk();break;
+    case'ipOpen':ipOpen(db.ips.find(x=>x.id===el.dataset.id));break;
+    case'ipCsv':ipCsv();break;
+    case'ipShare':shareText('IP tablosu',ipShareText());break;
+    case'ipSiteClear':view.ipSite=null;render(true);break;
+    case'siteIP':view.ipSite=s.id;view.ipcat='site';view.iptype='all';view.tab='ip';render();break;
     case'vSetup':vSetup($('#vP1').value,$('#vP2').value);break;
     case'vUnlock':vUnlock($('#vPass').value);break;
     case'vLock':vLock();render(true);toast('Kasa kilitlendi');break;
@@ -749,7 +881,7 @@ document.addEventListener('click',e=>{
     case'wipe':if(inGroup())return toast('Grup verisi buradan silinemez');if(confirm('Tüm şantiyeler ve kayıtlar silinsin mi? Geri alınamaz.')){db={sites:[],updated:Date.now()};save();view.site=null;render();toast('Tümü silindi')}break;
   }
 });
-document.addEventListener('input',e=>{if(e.target.id==='vQ'){view.vq=e.target.value;vTouch();const pos=e.target.selectionStart;render(true);const n=$('#vQ');if(n){n.focus();n.setSelectionRange(pos,pos)}}});
+document.addEventListener('input',e=>{if(e.target.id==='ipQ'){view.ipq=e.target.value;const pos=e.target.selectionStart;render(true);const n=$('#ipQ');if(n){n.focus();n.setSelectionRange(pos,pos)}return}if(e.target.id==='vQ'){view.vq=e.target.value;vTouch();const pos=e.target.selectionStart;render(true);const n=$('#vQ');if(n){n.focus();n.setSelectionRange(pos,pos)}}});
 document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='vPass')vUnlock(e.target.value)});
 $('#fileIn').onchange=e=>{const f=e.target.files[0];const tgt=e.target;if(!f)return;const r=new FileReader();r.onload=()=>{try{const d=JSON.parse(r.result);if(!Array.isArray(d.sites))throw 0;
     if(tgt.dataset.mode==='merge'){const m=mergeData(d);view.site=null;view.tab='home';render();mergeReport(m);return}

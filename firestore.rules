@@ -24,10 +24,10 @@ service cloud.firestore {
 
       match /{col}/{id} {
         allow read: if isMember(g);
-        allow create: if isMember(g) && col in ['sites', 'items', 'logs', 'issues', 'files', 'vault'];
-        allow update: if isMember(g) && col in ['sites', 'items', 'logs', 'issues', 'files', 'vault']
+        allow create: if isMember(g) && col in ['sites', 'items', 'logs', 'issues', 'files', 'vault', 'ips'];
+        allow update: if isMember(g) && col in ['sites', 'items', 'logs', 'issues', 'files', 'vault', 'ips']
           && (col != 'vault' || id != 'meta' || isAdmin(g));
-        allow delete: if isMember(g) && (col in ['issues', 'files'] || isAdmin(g));
+        allow delete: if isMember(g) && (col in ['issues', 'files', 'ips'] || isAdmin(g));
       }
     }
   }
