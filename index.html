@@ -50,13 +50,21 @@ input:focus,textarea:focus{border-color:var(--warn)}
 .it .foot{display:flex;justify-content:space-between;align-items:center;margin-top:8px;gap:8px}
 .bar{height:7px;background:var(--line);border-radius:9px;overflow:hidden;margin-top:8px}
 .bar span{display:block;height:100%;border-radius:9px}
+.tdot{position:absolute;top:2px;right:6px;background:var(--bad);color:#fff;border-radius:9px;font-size:10px;font-weight:700;padding:1px 5px;font-style:normal}
+.zh{display:flex;justify-content:space-between;align-items:center;padding:14px 18px 2px;font-size:13px;font-weight:700;color:var(--warn)}
+.gbar{height:8px;background:var(--line);border-radius:6px;overflow:hidden;display:flex;margin-top:8px}.gbar i{display:block;height:100%}
+.gbtns{display:flex;gap:8px;align-items:center}.gbtns .mn{background:var(--card2);border-radius:10px;padding:6px 11px;font-weight:700;color:var(--bad);font-size:14px}
+.gbtns .plus{font-size:17px;padding:8px 16px}
+.pend{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:9px 0;border-bottom:1px solid var(--line);font-size:13px}
+.pend button{border-radius:9px;padding:6px 10px;font-weight:700;background:var(--card2)}
+.trow{display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid var(--line)}.trow span{flex:1;font-size:14px;min-width:0}.trow input{width:64px;text-align:center;margin:0}.trow button{background:var(--card2);border-radius:10px;width:36px;height:40px;font-weight:700;font-size:16px}
 .plus{background:var(--card2);border-radius:10px;padding:6px 12px;font-weight:700;color:var(--ok);font-size:14px}
 .sec{padding:14px 18px 4px;font-size:13px;color:var(--mut);text-transform:uppercase;letter-spacing:.5px;display:flex;justify-content:space-between}
 .empty{margin:30px 24px;text-align:center;color:var(--mut);line-height:1.5}
 .dock{position:fixed;left:0;right:0;bottom:0;padding:10px 16px calc(10px + var(--safe-b));background:linear-gradient(transparent,var(--bg) 30%);display:flex;flex-direction:column;gap:10px;align-items:center;z-index:5}
 .mic{background:var(--warn);color:#111;font-weight:800;border-radius:30px;padding:14px 26px;font-size:16px;box-shadow:0 6px 18px rgba(255,176,32,.35)}
 .tabs{display:flex;width:100%;background:var(--card);border-radius:18px;padding:6px}
-.tabs button{flex:1;padding:8px 0;border-radius:12px;font-size:12px;color:var(--mut);display:flex;flex-direction:column;align-items:center;gap:2px}
+.tabs button{flex:1;padding:8px 0;border-radius:12px;font-size:11px;position:relative;color:var(--mut);display:flex;flex-direction:column;align-items:center;gap:2px}
 .tabs button i{font-style:normal;font-size:18px}
 .tabs .on{background:var(--card2);color:var(--warn)}
 .sheetbg{position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:10;display:none}
@@ -155,6 +163,7 @@ select{appearance:none;-webkit-appearance:none}
   <button class="mic" id="micBtn">🎤  Konuşarak gir</button>
   <div class="tabs">
     <button data-tab="home" class="on"><i>▦</i>Şantiyeler</button>
+    <button data-tab="goals"><i>🎯</i>Hedef</button>
     <button data-tab="report"><i>📊</i>Rapor</button>
     <button data-tab="ip"><i>🌐</i>IP</button>
     <button data-tab="vault"><i>🔐</i>Şifreler</button>
@@ -184,7 +193,7 @@ const num=v=>{const x=parseFloat(String(v).replace(/[,_]/,'.'));return isFinite(
 const fmtN=v=>(Math.round(v*100)/100).toLocaleString('tr-TR');
 const uLabel=u=>u==='adet'?'adet':u;
 function unitsText(by,mode){return Object.entries(by).map(([u,x])=>mode==='left'?`${fmtN(x.t-x.d)} ${uLabel(u)}`:`${fmtN(x.d)}/${fmtN(x.t)} ${uLabel(u)}`).join(' · ')||'—'}
-const ICONS=[['kamera','📷'],['switch','🔀'],['access','📶'],['ap','📶'],['kablo','🧵'],['fiber','💡'],['nvr','💾'],['rack','🗄️'],['kabin','🗄️'],['priz','🔌'],['data','🔌']];
+const ICONS=[['parmak','👆'],['kart','💳'],['turnike','🚪'],['kapı','🚪'],['hoparlör','🔊'],['anons','🔊'],['yangın','🔥'],['duman','🔥'],['kamera','📷'],['switch','🔀'],['access','📶'],['ap','📶'],['kablo','🧵'],['fiber','💡'],['nvr','💾'],['rack','🗄️'],['kabin','🗄️'],['priz','🔌'],['data','🔌']];
 const icon=n=>{const l=lower(n);for(const[k,v]of ICONS){if(l.split(/\s+/).some(w=>w.startsWith(k)))return v}return '🔧'};
 
 const CACHEKEY='santiye-bulut-onbellek';
@@ -197,7 +206,7 @@ window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();installEvt=
 let view={tab:'home',site:null,filter:'all'};
 
 function load(){try{const d=JSON.parse(localStorage.getItem(KEY));if(d&&Array.isArray(d.sites)){fixIds(d);return d}}catch(e){}return{sites:[],updated:null}}
-function fixIds(d){d.deleted=d.deleted||[];d.vault=d.vault||[];d.ips=d.ips||[];for(const s of d.sites){s.log=s.log||[];s.items=s.items||[];s.issues=s.issues||[];s.files=s.files||[];for(const l of s.log)if(!l.id)l.id=uid()}}
+function fixIds(d){d.deleted=d.deleted||[];d.targets=d.targets||[];d.vault=d.vault||[];d.ips=d.ips||[];for(const s of d.sites){s.log=s.log||[];s.items=s.items||[];s.issues=s.issues||[];s.files=s.files||[];s.zones=s.zones||[];for(const l of s.log)if(!l.id)l.id=uid()}}
 const MEKEY='santiye-ben',SETKEY='santiye-ayar';
 let SET=(()=>{try{return Object.assign({accent:'#ffb020',theme:'dark',layout:'foto'},JSON.parse(localStorage.getItem(SETKEY)||'{}'))}catch(e){return{accent:'#ffb020',theme:'dark',layout:'foto'}}})();
 const ACCENTS=['#ffb020','#3ddc97','#4da3ff','#ff6b6b','#b18cff','#ff8a3d'];
@@ -233,7 +242,8 @@ window.cloudApply=function(st){
     const oi=new Map((s.items||[]).map(i=>[i.id,i]));s.items=ns.items.map(ni=>Object.assign(oi.get(ni.id)||{},ni));
     const ox=new Map((s.issues||[]).map(i=>[i.id,i]));s.issues=ns.issues.map(nx=>Object.assign(ox.get(nx.id)||{},nx));
     const of=new Map((s.files||[]).map(i=>[i.id,i]));s.files=(ns.files||[]).map(nf=>Object.assign(of.get(nf.id)||{},nf));
-    s.log=ns.log;s.name=ns.name;s.photo=ns.photo;s.photoAt=ns.photoAt;s.created=ns.created;return s});
+    s.log=ns.log;s.zones=ns.zones||[];s.name=ns.name;s.photo=ns.photo;s.photoAt=ns.photoAt;s.created=ns.created;return s});
+  {const ot=new Map((db.targets||[]).map(v=>[v.id,v]));db.targets=(st.targets||[]).map(n=>Object.assign(ot.get(n.id)||{},n))}
   {const oi=new Map((db.ips||[]).map(v=>[v.id,v]));db.ips=(st.ips||[]).map(n=>Object.assign(oi.get(n.id)||{},n))}
   {const ov=new Map((db.vault||[]).map(v=>[v.id,v]));db.vault=(st.vault||[]).map(nv=>Object.assign(ov.get(nv.id)||{},nv));if(db.vaultMeta&&st.vaultMeta&&db.vaultMeta.salt!==st.vaultMeta.salt)vLock();db.vaultMeta=st.vaultMeta||null;if(VK)vDecryptAll().then(()=>{if(view.tab==='vault')render(true)})}
   if(view.site&&!site(view.site))view.site=null;
@@ -252,10 +262,12 @@ function render(keep){
   const a=$('#app');
   if(view.tab==='home'&&view.site&&site(view.site))a.innerHTML=renderSite(site(view.site));
   else if(view.tab==='home'){view.site=null;a.innerHTML=renderHome()}
+  else if(view.tab==='goals')a.innerHTML=renderGoals();
   else if(view.tab==='report')a.innerHTML=renderReport();
   else if(view.tab==='vault')a.innerHTML=renderVault();
   else if(view.tab==='ip')a.innerHTML=renderIP();
   else a.innerHTML=renderShare();
+  {const tb=document.querySelector('.tabs [data-tab=goals]');if(tb){const n=isAdmin()&&online()?pendingLogs().length:0;let d=tb.querySelector('.tdot');if(n){if(!d){d=document.createElement('i');d.className='tdot';tb.appendChild(d)}d.textContent=n}else if(d)d.remove()}}
   if(!keep)window.scrollTo(0,0);
 }
 
@@ -278,29 +290,40 @@ function renderHome(){
   return h;
 }
 
+function itemRow(i,s,showZone){const p=i.total?Math.round(Math.min(i.done,i.total)/i.total*100):0,left=Math.max(i.total-i.done,0);
+  return `<div class="it" data-act="item" data-id="${i.id}"><div class="h"><span>${icon(i.name)} ${esc(i.name)}${showZone&&i.zone?` <span class="who">${esc(zoneName(s,i.zone))}</span>`:''}</span><span style="color:${colorFor(p)}">%${p}</span></div><div class="k"><span>Toplam <b>${fmtN(i.total)} ${esc(uLabel(unitOf(i)))}</b></span><span>Yapılan <b>${fmtN(i.done)}</b></span><span>Kalan <b style="color:var(--warn)">${fmtN(left)}</b></span></div><div class="bar"><span style="width:${p}%;background:${colorFor(p)}"></span></div><div class="foot"><span class="mut" style="font-size:11px">${i.updated?'Güncellendi: '+fmtShort(i.updated):''}</span>${left>0?(unitOf(i)==='adet'?`<button class="plus" data-act="plus1" data-id="${i.id}">+1</button>`:`<button class="plus" data-act="item" data-id="${i.id}">＋ ${esc(unitOf(i))}</button>`):'<span class="pos" style="font-size:12px">✓ Bitti</span>'}</div></div>`}
 function renderSite(s){
-  const st=stats(s.items),lt=s.log.length?s.log[s.log.length-1].t:null;
-  let h=`<div class="top"><h1><button class="back" data-act="home">‹</button><span>${esc(s.name)}</span></h1><span style="display:flex;gap:8px"><button class="ibtn" data-act="siteIP" aria-label="IP tablosu">🌐</button>${s.photo?'':'<button class="ibtn" data-act="sitePhoto" aria-label="Fotoğraf ekle">📷</button>'}<button class="ibtn" data-act="editSite" aria-label="Şantiye ayarları">⋯</button></span></div>`+statusChip();
+  const zs=s.zones||[];if(view.zone!=='all'&&view.zone!==''&&!zs.some(z=>z.id===view.zone))view.zone='all';
+  const zItems=view.zone==='all'?s.items:s.items.filter(i=>(i.zone||'')===view.zone);
+  const st=stats(zItems),lt=s.log.length?s.log[s.log.length-1].t:null;
+  let h=`<div class="top"><h1><button class="back" data-act="home">‹</button><span>${esc(s.name)}</span></h1><span style="display:flex;gap:8px"><button class="ibtn" data-act="siteIP" aria-label="IP tablosu">🌐</button>${s.photo?'':'<button class="ibtn" data-act="sitePhoto" aria-label="Fotoğraf ekle">📷</button>'}<button class="ibtn" data-act="editSite" aria-label="Şantiye ayarları">⋯</button>${isAdmin()?'<button class="ibtn" data-act="delSite" aria-label="Şantiyeyi sil" style="color:var(--bad)">🗑</button>':''}</span></div>`+statusChip();
   if(s.photo)h+=`<div class="banner"><img src="${s.photo}" alt=""><button data-act="sitePhoto">📷 Değiştir</button></div>`;
   const ic=openIss(s).length;
   h+=`<div class="seg"><button data-act="sub" data-v="items" class="${!view.sub||view.sub==='items'?'on':''}">İşler</button><button data-act="sub" data-v="issues" class="${view.sub==='issues'?'on':''}">Sorunlar${ic?` <span class="badge">${ic}</span>`:''}</button><button data-act="sub" data-v="files" class="${view.sub==='files'?'on':''}">Dosyalar</button></div>`;
   if(view.sub==='issues')return h+renderIssues(s);
   if(view.sub==='files')return h+renderFiles(s);
-  h+=`<div class="big"><div class="row"><div><small>Kalan iş</small><div class="n">%${st.leftPct}</div><small>Yapılan: ${st.txt}<br>Kalan: ${st.lefttxt}</small></div><span class="chip">${lt?fmtShort(lt):'kayıt yok'}</span></div>`;
-  if(s.items.length)h+=`<div class="bars">${s.items.map(i=>{const p=i.total?Math.round(Math.min(i.done,i.total)/i.total*100):0;return `<div><span class="v">%${p}</span><s style="height:${Math.max(p,2)}%;background:${colorFor(p)}"></s><span class="lab">${esc(shortName(i.name))}</span></div>`}).join('')}</div><div class="mut" style="margin-top:6px;font-size:11px">Sütunlar: kalem bazında tamamlanma yüzdesi</div>`;
+  // kat / mahal
+  const hasGen=s.items.some(i=>!i.zone);
+  h+=`<div class="sec"><span>Kat / Mahal${zs.length?` (${zs.length})`:''}</span><span style="display:flex;gap:14px">${view.zone!=='all'&&view.zone!==''?'<button data-act="zoneMenu" style="color:var(--mut);font-size:13px">✎ Düzenle</button>':''}<button data-act="zoneAdd" style="color:var(--warn);font-size:13px">＋ Mahal ekle</button></span></div>`;
+  if(zs.length){h+=`<div class="chips"><button data-act="zone" data-z="all" class="${view.zone==='all'?'on':''}">Tümü</button>${zs.map(z=>{const x=stats(s.items.filter(i=>i.zone===z.id));return `<button data-act="zone" data-z="${z.id}" class="${view.zone===z.id?'on':''}">${esc(z.name)} <span style="opacity:.75">%${x.leftPct}</span></button>`}).join('')}${hasGen?`<button data-act="zone" data-z="" class="${view.zone===''?'on':''}">Genel</button>`:''}</div>`}
+  else h+=`<div class="mut" style="padding:0 18px 4px;font-size:12px">Binayı bölümlere ayırın: Zemin kat, 2. Kat, Arka bahçe…</div>`;
+  const zl=view.zone==='all'?'':' · '+zoneName(s,view.zone);
+  h+=`<div class="big"><div class="row"><div><small>Kalan iş${esc(zl)}</small><div class="n">%${st.leftPct}</div><small>Yapılan: ${st.txt}<br>Kalan: ${st.lefttxt}</small></div><span class="chip">${lt?fmtShort(lt):'kayıt yok'}</span></div>`;
+  if(zItems.length)h+=`<div class="bars">${zItems.map(i=>{const p=i.total?Math.round(Math.min(i.done,i.total)/i.total*100):0;return `<div><span class="v">%${p}</span><s style="height:${Math.max(p,2)}%;background:${colorFor(p)}"></s><span class="lab">${esc(shortName(i.name))}</span></div>`}).join('')}</div><div class="mut" style="margin-top:6px;font-size:11px">Sütunlar: kalem bazında tamamlanma yüzdesi</div>`;
   h+=`</div>`;
-  const kinds=[...new Set(s.items.map(i=>shortName(i.name)))];
+  const kinds=[...new Set(zItems.map(i=>shortName(i.name)))];
   const f=view.filter;
   h+=`<div class="chips"><button data-act="flt" data-f="all" class="${f==='all'?'on':''}">Tümü</button><button data-act="flt" data-f="left" class="${f==='left'?'on':''}">Kalanlar</button><button data-act="flt" data-f="doneall" class="${f==='doneall'?'on':''}">Bitenler</button>${kinds.map(k=>`<button data-act="flt" data-f="k:${esc(k)}" class="${f==='k:'+k?'on':''}">${esc(k)}</button>`).join('')}</div>`;
-  let items=s.items;
+  let items=zItems;
   if(f==='left')items=items.filter(i=>i.done<i.total);
   else if(f==='doneall')items=items.filter(i=>i.done>=i.total);
   else if(f.startsWith('k:'))items=items.filter(i=>shortName(i.name)===f.slice(2));
-  if(!s.items.length)h+=`<div class="empty">Bu şantiyede henüz iş kalemi yok.<br>Örn: Kamera montajı – 40 adet</div>`;
+  if(!zItems.length)h+=`<div class="empty">${view.zone==='all'?'Bu şantiyede':'Bu mahalde'} henüz iş kalemi yok.<br>Örn: Kamera montajı – 10 adet</div>`;
   else if(!items.length)h+=`<div class="empty">Bu filtrede kalem yok.</div>`;
-  for(const i of items){const p=i.total?Math.round(Math.min(i.done,i.total)/i.total*100):0,left=Math.max(i.total-i.done,0);
-    h+=`<div class="it" data-act="item" data-id="${i.id}"><div class="h"><span>${icon(i.name)} ${esc(i.name)}</span><span style="color:${colorFor(p)}">%${p}</span></div><div class="k"><span>Toplam <b>${fmtN(i.total)} ${esc(uLabel(unitOf(i)))}</b></span><span>Yapılan <b>${fmtN(i.done)}</b></span><span>Kalan <b style="color:var(--warn)">${fmtN(left)}</b></span></div><div class="bar"><span style="width:${p}%;background:${colorFor(p)}"></span></div><div class="foot"><span class="mut" style="font-size:11px">${i.updated?'Güncellendi: '+fmtShort(i.updated):''}</span>${left>0?(unitOf(i)==='adet'?`<button class="plus" data-act="plus1" data-id="${i.id}">+1</button>`:`<button class="plus" data-act="item" data-id="${i.id}">＋ ${esc(unitOf(i))}</button>`):'<span class="pos" style="font-size:12px">✓ Bitti</span>'}</div></div>`}
-  h+=`<div style="padding:4px 16px"><button class="btn sec2" data-act="addItem">＋ İş kalemi ekle</button></div>`;
+  else if(view.zone==='all'&&zs.length){const groups=[...zs.map(z=>[z.id,z.name]),['','Genel']];
+    for(const[zid,zn]of groups){const gi=items.filter(i=>(i.zone||'')===zid);if(!gi.length)continue;const x=stats(gi);h+=`<div class="zh"><span>📍 ${esc(zn)}</span><span class="mut" style="font-weight:600">%${x.leftPct} kaldı</span></div>`+gi.map(i=>itemRow(i,s)).join('')}}
+  else h+=items.map(i=>itemRow(i,s)).join('');
+  h+=`<div style="padding:4px 16px"><button class="btn sec2" data-act="addItem">＋ İş kalemi ekle${view.zone!=='all'?' ('+esc(zoneName(s,view.zone))+')':''}</button></div>`;
   if(s.log.length){h+=`<div class="sec"><span>Son işlemler</span></div><div class="log">${s.log.slice(-8).reverse().map(l=>logRow(l)).join('')}</div>`}
   return h;
 }
@@ -537,7 +560,121 @@ function vChange(){openSheet(`<h3>Kasa şifresini değiştir</h3><div class="mut
     for(const v of db.vault||[]){const d=VDEC.get(v.id);if(!d)continue;const e=await vEnc(k,d);v.iv=e.iv;v.enc=e.enc;v.updated=Date.now()}
     const c=await vEnc(k,{ok:'santiye'});db.vaultMeta={kind:'meta',salt,iv:c.iv,check:c.enc,by:ME(),t:Date.now()};VK=k;save();closeSheet();render(true);toast('Kasa şifresi değişti')}})}
 
-function logRow(l,siteName){return `<div><span>${siteName?`<span class="mut">${esc(siteName)} · </span>`:''}${esc(l.itemName)}${l.by?` <span class="who">${esc(l.by)}</span>`:''} <span class="${l.delta>=0?'pos':'neg'}">${l.delta>=0?'+':''}${l.delta}</span>${l.note?` <span class="mut">– ${esc(l.note)}</span>`:''}</span><span class="d">${fmtShort(l.t)}</span></div>`}
+/* ---------- kat / mahal ---------- */
+const zoneOf=(s,id)=>(s.zones||[]).find(z=>z.id===id);
+const zoneName=(s,id)=>id?((zoneOf(s,id)||{}).name||'Genel'):'Genel';
+function zoneAdd(s){const v=(prompt('Kat / mahal adı\nBirden fazla için virgülle ayırın: Zemin kat, 1. Kat, 2. Kat, Arka bahçe')||'').split(',').map(x=>x.trim()).filter(Boolean);if(!v.length)return;
+  s.zones=s.zones||[];let last=null;for(const n of v){let z=s.zones.find(x=>norm(x.name)===norm(n));if(!z){z={id:uid(),name:n};s.zones.push(z)}if(!last)last=z}
+  s.updated=Date.now();view.zone=last.id;view.filter='all';save();render(true);toast(v.length>1?v.length+' mahal eklendi':'Mahal eklendi: '+last.name)}
+function zoneMenu(s,z){if(!z)return;const n=s.items.filter(i=>i.zone===z.id).length,zi=s.zones.indexOf(z);
+  openSheet(`<h3>📍 ${esc(z.name)}</h3><label>Ad</label><input id="zN" value="${esc(z.name)}"><button class="btn" id="zOk">Kaydet</button><div class="qrow"><button id="zUp" ${zi?'':'disabled style="opacity:.3"'}>↑ Öne al</button><button id="zDn" ${zi<s.zones.length-1?'':'disabled style="opacity:.3"'}>↓ Sona al</button></div>${isAdmin()?`<button class="btn del" id="zDel">Mahali sil</button><div class="mut" style="font-size:12px;margin-top:6px">Silinirse içindeki ${n} kalem "Genel"e taşınır, kayıtlar kaybolmaz.</div>`:''}`,sh=>{
+    sh.querySelector('#zOk').onclick=()=>{const v=sh.querySelector('#zN').value.trim();if(!v)return toast('Ad yazın');z.name=v;s.updated=Date.now();save();closeSheet();render(true)};
+    const mv=d=>{const j=zi+d;[s.zones[zi],s.zones[j]]=[s.zones[j],s.zones[zi]];s.updated=Date.now();save();closeSheet();render(true)};
+    sh.querySelector('#zUp').onclick=()=>mv(-1);sh.querySelector('#zDn').onclick=()=>mv(1);
+    const d=sh.querySelector('#zDel');if(d)d.onclick=()=>{if(!confirm(`"${z.name}" silinsin mi?`))return;for(const i of s.items)if(i.zone===z.id){i.zone='';i.updated=Date.now()}for(const t of db.targets||[])if(t.siteId===s.id&&t.zone===z.id){t.zone='';t.updated=Date.now()}s.zones=s.zones.filter(x=>x!==z);view.zone='all';save();closeSheet();render(true)}});
+}
+
+/* ---------- şantiye silme (admin + şifre) ---------- */
+async function pHash(pass,salt){const k=await crypto.subtle.importKey('raw',new TextEncoder().encode(pass),'PBKDF2',false,['deriveBits']);return b64(await crypto.subtle.deriveBits({name:'PBKDF2',salt:ub64(salt),iterations:150000,hash:'SHA-256'},k,256))}
+function delMeta(){return online()?(CLOUD.group&&CLOUD.group.del)||null:db.delMeta||null}
+async function setDelMeta(pass){const salt=b64(crypto.getRandomValues(new Uint8Array(16)));const m={salt,hash:await pHash(pass,salt),by:ME(),t:Date.now()};if(online())await CLOUD.setDel(m);else{db.delMeta=m;save()}}
+async function checkDel(pass){const m=delMeta();if(!m||!pass)return false;return (await pHash(pass,m.salt))===m.hash}
+function delPassForm(then){if(!isAdmin())return toast('Sadece admin');const has=!!delMeta();
+  openSheet(`<h3>🗑 Silme şifresi</h3><div class="mut" style="font-size:13px">Şantiye silinirken bu şifre sorulur. Sadece adminler silebilir. Şifreyi diğer adminlerle paylaşın.</div>${has?'<label>Mevcut şifre</label><input id="dp0" type="password" autocomplete="current-password">':''}<label>Yeni şifre (en az 4 karakter)</label><input id="dp1" type="password" autocomplete="new-password"><label>Tekrar</label><input id="dp2" type="password" autocomplete="new-password"><button class="btn" id="dpOk">Kaydet</button>`,sh=>{
+    setTimeout(()=>sh.querySelector(has?'#dp0':'#dp1').focus(),250);
+    sh.querySelector('#dpOk').onclick=async()=>{const p1=sh.querySelector('#dp1').value,p2=sh.querySelector('#dp2').value;
+      if(has&&!(await checkDel(sh.querySelector('#dp0').value)))return toast('Mevcut şifre yanlış');
+      if(p1.length<4)return toast('En az 4 karakter');if(p1!==p2)return toast('Şifreler aynı değil');
+      try{await setDelMeta(p1)}catch(e){return toast('Kaydedilemedi: '+(e.code||e.message))}closeSheet();toast('Silme şifresi kaydedildi');if(then)setTimeout(then,260);else render(true)}});
+}
+function delSiteFlow(s){if(!s)return;if(!isAdmin())return toast('Şantiyeyi sadece admin silebilir');
+  if(!delMeta()){toast('Önce silme şifresi belirleyin');return delPassForm(()=>delSiteFlow(s))}
+  const nIp=(db.ips||[]).filter(x=>x.siteId===s.id).length,nT=(db.targets||[]).filter(t=>t.siteId===s.id).length;
+  openSheet(`<h3 style="color:var(--bad)">⚠️ Emin misiniz?</h3><div class="help" style="margin:10px 0"><b>"${esc(s.name)}"</b> kalıcı olarak silinecek:<br>${s.items.length} iş kalemi, ${s.log.length} kayıt, ${(s.issues||[]).length} sorun, ${(s.files||[]).filter(f=>f.type!=='folder').length} dosya${nT?`, ${nT} hedef`:''}${nIp?`, ${nIp} IP kaydı`:''}.<br><span style="color:var(--bad)">Bu işlem geri alınamaz.</span></div><label>Silme şifresi</label><input id="dsP" type="password" autocomplete="off"><button class="btn del" id="dsOk" style="background:var(--bad);color:#fff">Evet, şantiyeyi sil</button><button class="btn sec2" id="dsNo">Vazgeç</button>`,sh=>{
+    const i=sh.querySelector('#dsP');setTimeout(()=>i.focus(),250);sh.querySelector('#dsNo').onclick=closeSheet;
+    sh.querySelector('#dsOk').onclick=async()=>{if(!(await checkDel(i.value))){i.value='';return toast('Silme şifresi yanlış')}
+      tomb(s.id);for(const x of (db.ips||[]).filter(x=>x.siteId===s.id))tomb(x.id);for(const t of (db.targets||[]).filter(t=>t.siteId===s.id))tomb(t.id);
+      db.ips=(db.ips||[]).filter(x=>x.siteId!==s.id);db.targets=(db.targets||[]).filter(t=>t.siteId!==s.id);db.sites=db.sites.filter(x=>x!==s);
+      view.site=null;save();closeSheet();render();toast(`"${s.name}" silindi`)}});
+}
+
+/* ---------- hedefler ---------- */
+const dayKey=(t=Date.now())=>{const d=new Date(t);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+const shiftDay=(k,n)=>{const[y,m,d]=k.split('-').map(Number);return dayKey(new Date(y,m-1,d+n))};
+const dayLabel=k=>{const t=dayKey();if(k===t)return 'Bugün';if(k===shiftDay(t,-1))return 'Dün';if(k===shiftDay(t,1))return 'Yarın';const[y,m,d]=k.split('-').map(Number);return new Date(y,m-1,d).toLocaleDateString('tr-TR',{day:'numeric',month:'long',weekday:'short'})};
+function tgtInfo(t){const s=site(t.siteId);const it=s&&s.items.find(i=>i.id===t.itemId);const ls=s?s.log.filter(l=>l.targetId===t.id):[];
+  const ok=ls.filter(l=>!l.pending).reduce((a,l)=>a+(+l.delta||0),0),pend=ls.filter(l=>l.pending).reduce((a,l)=>a+(+l.delta||0),0);
+  return{s,it,ls,ok,pend,done:ok+pend,left:Math.max((+t.goal||0)-ok-pend,0)}}
+function pendingLogs(){const r=[];for(const s of db.sites)for(const l of s.log)if(l.pending)r.push({s,l});return r}
+function goalRow(t){const x=tgtInfo(t);if(!x.s||!x.it)return '';const g=+t.goal||0,po=g?Math.min(x.ok/g*100,100):0,pp=g?Math.min(x.pend/g*100,100-po):0,fin=x.done>=g;
+  const mine=x.ls.some(l=>l.pending&&(l.uid?l.uid===(window.CLOUD&&CLOUD.uid):l.by===ME()));
+  return `<div class="it" data-act="gOpen" data-id="${t.id}"><div class="h"><span>${icon(x.it.name)} ${esc(x.it.name)}</span><span style="color:${fin?'var(--ok)':'var(--warn)'}">${fmtN(x.done)} / ${fmtN(g)}</span></div><div class="gbar"><i style="width:${po}%;background:var(--ok)"></i><i style="width:${pp}%;background:var(--warn);opacity:.7"></i></div><div class="foot"><span class="mut" style="font-size:12px">${fin?'<span class="pos">✓ Hedef tamam</span>':`Kalan <b style="color:var(--tx)">${fmtN(x.left)}</b>`}${x.pend?` · <span style="color:var(--warn)">⏳ ${fmtN(x.pend)} onay bekliyor</span>`:''}<br>Şantiyede kalan: ${fmtN(Math.max(x.it.total-x.it.done,0))} ${esc(uLabel(unitOf(x.it)))}</span><span class="gbtns">${(isAdmin()?x.done>0:mine)?`<button class="mn" data-act="gTick" data-d="-1" data-id="${t.id}">−1</button>`:''}<button class="plus" data-act="gTick" data-d="1" data-id="${t.id}">+1</button></span></div></div>`}
+function renderGoals(){
+  const day=view.gday||dayKey(),today=dayKey();
+  let h=`<div class="top"><h1><span>Hedefler</span></h1><button class="ibtn" data-act="goalAdd" aria-label="Hedef ekle">＋</button></div>`+statusChip();
+  // admin onayı
+  const pl=pendingLogs();
+  if(isAdmin()&&pl.length){const by=new Map();for(const{s,l}of pl){const k=l.targetId+'|'+(l.by||'');if(!by.has(k))by.set(k,{s,l,ids:[],n:0});const o=by.get(k);o.ids.push(l.id);o.n+=+l.delta||0}
+    h+=`<div class="help" style="border:1px solid var(--warn)"><div style="display:flex;justify-content:space-between;align-items:center"><b>⏳ Onay bekleyen işler (${pl.length})</b><button data-act="gApproveAll" style="color:var(--ok);font-weight:700;font-size:13px">✓ Tümünü onayla</button></div>`;
+    for(const o of by.values()){const t=(db.targets||[]).find(x=>x.id===o.l.targetId);h+=`<div class="pend"><span><b>${esc(o.l.by||'?')}</b>: ${esc(o.l.itemName)} <b style="color:var(--ok)">+${fmtN(o.n)}</b><br><span class="mut" style="font-size:12px">${esc(o.s.name)}${t&&t.zone?' · '+esc(zoneName(o.s,t.zone)):''}</span></span><span style="display:flex;gap:6px"><button data-act="gReject" data-ids="${o.ids.join(',')}" style="color:var(--bad)">✕</button><button data-act="gApprove" data-ids="${o.ids.join(',')}" style="color:var(--ok)">✓ Onayla</button></span></div>`}
+    h+=`<div class="mut" style="font-size:12px;margin-top:6px">Onaylanınca şantiyenin toplam kalanından düşer.</div></div>`}
+  else if(!isAdmin()&&pl.length)h+=`<div class="mut" style="padding:0 18px 6px;font-size:12px">⏳ ${pl.length} giriş admin onayı bekliyor. Onaylanınca şantiye toplamından düşer.</div>`;
+  h+=`<div class="seg" style="align-items:center"><button data-act="gDay" data-d="-1" style="flex:0 0 52px">‹</button><button data-act="gDay" data-d="today" class="on">${esc(dayLabel(day))}</button><button data-act="gDay" data-d="1" style="flex:0 0 52px">›</button></div>`;
+  const all=(db.targets||[]).filter(t=>{const x=tgtInfo(t);return x.s&&x.it});
+  const sitesW=[...new Set(all.map(t=>t.siteId))];
+  if(sitesW.length>1)h+=`<div class="chips"><button data-act="gSite" data-s="" class="${!view.gsite?'on':''}">Tüm şantiyeler</button>${sitesW.map(id=>`<button data-act="gSite" data-s="${id}" class="${view.gsite===id?'on':''}">${esc(site(id).name)}</button>`).join('')}</div>`;
+  const flt=t=>!view.gsite||t.siteId===view.gsite;
+  const list=all.filter(t=>t.day===day&&flt(t));
+  const grp=ts=>{const m=new Map();for(const t of ts){const s=site(t.siteId);const k=t.siteId+'|'+(t.zone||'');if(!m.has(k))m.set(k,{s,z:t.zone||'',ts:[]});m.get(k).ts.push(t)}
+    let o='';for(const g of m.values()){const sum=g.ts.reduce((a,t)=>{const x=tgtInfo(t);a.d+=Math.min(x.done,+t.goal||0);a.g+=+t.goal||0;return a},{d:0,g:0});o+=`<div class="zh"><span>🏗️ ${esc(g.s.name)}${(g.s.zones||[]).length?' · 📍 '+esc(zoneName(g.s,g.z)):''}</span><span class="mut" style="font-weight:600">${fmtN(sum.d)}/${fmtN(sum.g)}</span></div>`+g.ts.map(goalRow).join('')}return o};
+  if(!list.length)h+=`<div class="empty">${esc(dayLabel(day))} için hedef yok.<br>Örn: 2. Kat – 10 kamera, 6 access point<br><br><button class="btn" data-act="goalAdd">🎯 Hedef belirle</button></div>`;
+  else h+=grp(list);
+  if(day===today){const old=all.filter(t=>t.day<today&&flt(t)&&tgtInfo(t).done<(+t.goal||0));if(old.length)h+=`<div class="sec"><span>Önceki günlerden kalan hedefler</span></div>`+grp(old)}
+  h+=`<div class="mut" style="padding:10px 18px;font-size:12px">${isAdmin()?'Sizin +1 girişleriniz doğrudan onaylanır.':'+1 girişleriniz admin onayından sonra şantiye toplamından düşer.'}</div>`;
+  return h;
+}
+function goalForm(pre){pre=pre||{};if(!db.sites.length)return toast('Önce şantiye ekleyin');
+  let sid=pre.siteId||view.gsite||(view.site&&site(view.site)?view.site:db.sites[0].id),zone=pre.zone??'',day=view.gday||dayKey();
+  openSheet(`<h3>🎯 Hedef belirle</h3><label>Şantiye</label><select id="gS">${db.sites.map(s=>`<option value="${s.id}" ${s.id===sid?'selected':''}>${esc(s.name)}</option>`).join('')}</select><div id="gZw"></div><label>Gün</label><input id="gD" type="date" value="${day}"><label>Hedefler <span class="mut" style="font-size:12px">(sadece sayı girdiklerinize hedef açılır)</span></label><div id="gL"></div><div class="mut" style="font-size:12px;margin-top:10px">Listede yoksa yeni kalem ekleyin (şantiye toplamına da eklenir):</div><div class="trow"><span><input id="gNn" placeholder="Örn: Parmak izi okuyucu" style="width:100%;text-align:left"></span><input id="gNq" inputmode="decimal" placeholder="adet"><button id="gNa" style="color:var(--ok)">＋</button></div><button class="btn" id="gOk">Hedefleri kaydet</button>`,sh=>{
+    const vals={};
+    const draw=()=>{const s=site(sid);if((s.zones||[]).length&&zone&&!zoneOf(s,zone))zone='';
+      sh.querySelector('#gZw').innerHTML=(s.zones||[]).length?`<label>Kat / Mahal</label><div class="opt" style="flex-wrap:wrap">${[...s.zones.map(z=>[z.id,z.name]),['','Genel']].map(([id,n])=>`<button data-z="${id}" class="${zone===id?'on':''}" style="flex:1 0 30%">${esc(n)}</button>`).join('')}</div>`:'';
+      sh.querySelectorAll('#gZw button').forEach(b=>b.onclick=()=>{zone=b.dataset.z;draw()});
+      const its=s.items.filter(i=>(s.zones||[]).length?(i.zone||'')===zone:true);
+      sh.querySelector('#gL').innerHTML=its.length?its.map(i=>`<div class="trow"><span>${icon(i.name)} ${esc(i.name)}<br><span class="mut" style="font-size:11px">Kalan ${fmtN(Math.max(i.total-i.done,0))} ${esc(uLabel(unitOf(i)))}</span></span><button data-m="${i.id}">−</button><input data-i="${i.id}" inputmode="decimal" placeholder="0" value="${vals[i.id]||''}"><button data-p="${i.id}">＋</button></div>`).join(''):`<div class="mut" style="padding:8px 0;font-size:13px">Bu ${((s.zones||[]).length?'mahalde':'şantiyede')} kalem yok. Aşağıdan ekleyin.</div>`;
+      sh.querySelectorAll('#gL input').forEach(n=>n.oninput=()=>{vals[n.dataset.i]=n.value});
+      sh.querySelectorAll('#gL [data-p],#gL [data-m]').forEach(b=>b.onclick=()=>{const id=b.dataset.p||b.dataset.m;const n=sh.querySelector(`#gL input[data-i="${id}"]`);const v=Math.max(0,num(n.value)+(b.dataset.p?1:-1));n.value=v||'';vals[id]=n.value})};
+    sh.querySelector('#gS').onchange=e=>{sid=e.target.value;zone='';for(const k in vals)delete vals[k];draw()};
+    sh.querySelector('#gNa').onclick=()=>{const n=sh.querySelector('#gNn').value.trim(),q=num(sh.querySelector('#gNq').value);if(!n)return toast('Kalem adı yazın');if(q<=0)return toast('Adet girin');
+      const s=site(sid);let it=s.items.find(i=>norm(i.name)===norm(n)&&(i.zone||'')===zone);
+      if(!it){it={id:uid(),name:n,total:q,done:0,unit:isLen(n)?'m':'adet',zone,created:Date.now(),updated:Date.now()};s.items.push(it)}
+      vals[it.id]=String(q);sh.querySelector('#gNn').value='';sh.querySelector('#gNq').value='';draw();toast(n+' eklendi')};
+    sh.querySelector('#gOk').onclick=()=>{const s=site(sid);const d=sh.querySelector('#gD').value||dayKey();let n=0;db.targets=db.targets||[];
+      for(const[id,v]of Object.entries(vals)){const q=num(v);const it=s.items.find(i=>i.id===id);if(!it||q<=0)continue;
+        const ex=db.targets.find(t=>t.siteId===sid&&t.itemId===id&&t.day===d);
+        if(ex){ex.goal=num((+ex.goal||0)+q);ex.updated=Date.now()}else db.targets.push({id:uid(),siteId:sid,zone:it.zone||'',itemId:id,goal:q,day:d,by:ME(),t:Date.now(),updated:Date.now()});n++}
+      if(!n)return toast('En az bir kaleme sayı girin');view.gday=d;save();closeSheet();view.tab='goals';render();toast(n+' hedef kaydedildi')};
+    draw()});
+}
+function goalTick(t,d){if(!t)return;const x=tgtInfo(t);if(!x.s||!x.it)return;const s=x.s,it=x.it;
+  if(d>0){const adm=isAdmin();const l={id:uid(),by:ME(),t:Date.now(),itemId:it.id,itemName:it.name,delta:1,note:'hedef',targetId:t.id,uid:(window.CLOUD&&CLOUD.uid)||'',pending:!adm};
+    if(adm){l.approvedBy=ME();l.approvedAt=Date.now();it.done=num(it.done+1);it.updated=Date.now()}
+    s.log.push(l);save();render(true);
+    const nx=tgtInfo(t);toast(nx.done===+t.goal?`🎉 Hedef tamam: ${it.name} ${fmtN(nx.done)}/${fmtN(t.goal)}`:`${it.name}: ${fmtN(nx.done)}/${fmtN(t.goal)} · kalan ${fmtN(nx.left)}${adm?'':' (onay bekliyor)'}`)}
+  else{const me=window.CLOUD&&CLOUD.uid;const cand=x.ls.filter(l=>isAdmin()||(l.pending&&(l.uid?l.uid===me:l.by===ME())));const l=cand.sort((a,b)=>b.t-a.t)[0];if(!l)return toast('Geri alınacak giriş yok');
+    if(!l.pending){it.done=Math.max(0,num(it.done-(+l.delta||0)));it.updated=Date.now()}tomb(l.id);s.log=s.log.filter(z=>z!==l);save();render(true);toast('1 giriş geri alındı')}}
+function approveLogs(ids,ok){if(!isAdmin())return toast('Sadece admin onaylar');const set=new Set(ids);let n=0;
+  for(const s of db.sites){for(const l of s.log)if(set.has(l.id)&&l.pending){if(ok){l.pending=false;l.approvedBy=ME();l.approvedAt=Date.now();const it=s.items.find(i=>i.id===l.itemId);if(it){it.done=num(it.done+(+l.delta||0));it.updated=Date.now()}}n++}
+    if(!ok){for(const l of s.log)if(set.has(l.id)&&l.pending)tomb(l.id);s.log=s.log.filter(l=>!(set.has(l.id)&&l.pending))}}
+  save();render(true);toast(ok?`${n} giriş onaylandı, şantiye toplamından düştü`:`${n} giriş reddedildi`)}
+function goalOpen(t){if(!t)return;const x=tgtInfo(t);if(!x.s||!x.it)return;
+  openSheet(`<h3>🎯 ${esc(x.it.name)}</h3><div class="mut">${esc(x.s.name)}${(x.s.zones||[]).length?' · '+esc(zoneName(x.s,t.zone)):''} · ${esc(dayLabel(t.day))}</div><div class="help" style="margin:10px 0">Hedef <b>${fmtN(t.goal)}</b> · Onaylı <b class="pos">${fmtN(x.ok)}</b>${x.pend?` · Bekleyen <b style="color:var(--warn)">${fmtN(x.pend)}</b>`:''} · Kalan <b>${fmtN(x.left)}</b><br><span class="mut" style="font-size:12px">Şantiye toplamı: ${fmtN(x.it.done)}/${fmtN(x.it.total)} ${esc(uLabel(unitOf(x.it)))}</span></div><label>Hedef sayısı</label><input id="goG" inputmode="decimal" value="${t.goal}"><button class="btn" id="goOk">Kaydet</button>${x.ls.length?`<div class="sec" style="padding:12px 0 4px"><span>Girişler</span></div><div class="log" style="margin:0">${x.ls.slice().reverse().slice(0,30).map(l=>logRow(l)).join('')}</div>`:''}${isAdmin()?'<button class="btn del" id="goDel">Hedefi sil</button>':''}`,sh=>{
+    sh.querySelector('#goOk').onclick=()=>{const g=num(sh.querySelector('#goG').value);if(g<=0)return toast('Sayı girin');t.goal=g;t.updated=Date.now();save();closeSheet();render(true)};
+    const d=sh.querySelector('#goDel');if(d)d.onclick=()=>{if(!confirm('Hedef silinsin mi? Onaylı girişler şantiye toplamında kalır, bekleyenler silinir.'))return;
+      for(const l of x.ls.filter(l=>l.pending))tomb(l.id);x.s.log=x.s.log.filter(l=>!(l.targetId===t.id&&l.pending));tomb(t.id);db.targets=db.targets.filter(z=>z!==t);save();closeSheet();render(true)}});
+}
+
+function logRow(l,siteName){return `<div${l.pending?' style="opacity:.6"':''}><span>${l.pending?'⏳ ':''}${siteName?`<span class="mut">${esc(siteName)} · </span>`:''}${esc(l.itemName)}${l.by?` <span class="who">${esc(l.by)}</span>`:''} <span class="${l.delta>=0?'pos':'neg'}">${l.delta>=0?'+':''}${l.delta}</span>${l.note?` <span class="mut">– ${esc(l.note)}</span>`:''}</span><span class="d">${fmtShort(l.t)}</span></div>`}
 function shortName(n){const w=String(n).trim().split(/\s+/);return w[0]&&w[0].length>2?w[0]:String(n)}
 
 function renderReport(){
@@ -547,7 +684,7 @@ function renderReport(){
   if(!db.sites.length)return h+`<div class="empty">Rapor için önce şantiye ve iş kalemi ekleyin.</div>`;
   h+=`<div style="padding:0 16px"><button class="btn" data-act="shareReport">⇪ Raporu paylaş (WhatsApp vb.)</button></div>`;
   for(const s of db.sites){const x=stats(s.items);
-    h+=`<div class="rep"><div class="h" style="display:flex;justify-content:space-between;font-weight:700"><span>🏗️ ${esc(s.name)}</span><span style="color:${colorFor(x.donePct)}">%${x.leftPct} kaldı</span></div><table><tr><th>Kalem</th><th>Toplam</th><th>Yapılan</th><th>Kalan</th></tr>${s.items.map(i=>`<tr><td>${esc(i.name)} <span class="mut">${esc(uLabel(unitOf(i)))}</span></td><td>${fmtN(i.total)}</td><td>${fmtN(i.done)}</td><td style="color:var(--warn);font-weight:700">${fmtN(Math.max(i.total-i.done,0))}</td></tr>`).join('')}</table><div class="mut" style="font-size:12px;margin-top:6px">Kalan: ${x.lefttxt}</div></div>`}
+    h+=`<div class="rep"><div class="h" style="display:flex;justify-content:space-between;font-weight:700"><span>🏗️ ${esc(s.name)}</span><span style="color:${colorFor(x.donePct)}">%${x.leftPct} kaldı</span></div><table><tr><th>Kalem</th><th>Toplam</th><th>Yapılan</th><th>Kalan</th></tr>${s.items.map(i=>`<tr><td>${esc(i.name)}${i.zone?` <span class="who">${esc(zoneName(s,i.zone))}</span>`:''} <span class="mut">${esc(uLabel(unitOf(i)))}</span></td><td>${fmtN(i.total)}</td><td>${fmtN(i.done)}</td><td style="color:var(--warn);font-weight:700">${fmtN(Math.max(i.total-i.done,0))}</td></tr>`).join('')}</table><div class="mut" style="font-size:12px;margin-top:6px">Kalan: ${x.lefttxt}</div></div>`}
   const iss=db.sites.flatMap(s=>openIss(s).map(x=>({x,s}))).sort((a,b)=>b.x.t-a.x.t);
   if(iss.length)h+=`<div class="sec"><span>Açık sorunlar / anımsatıcılar (${iss.length})</span></div>${iss.map(o=>issRow(o.x,o.s,true)).join('')}`;
   const logs=db.sites.flatMap(s=>s.log.map(l=>({...l,sn:s.name}))).sort((a,b)=>b.t-a.t).slice(0,30);
@@ -557,7 +694,7 @@ function renderReport(){
 function weekChart(){
   const days=[];const now=new Date();now.setHours(0,0,0,0);
   for(let d=6;d>=0;d--){const s=new Date(now);s.setDate(s.getDate()-d);days.push({s:+s,e:+s+864e5,v:0,l:s.toLocaleDateString('tr-TR',{weekday:'short'})})}
-  for(const st of db.sites)for(const l of st.log)for(const d of days)if(l.t>=d.s&&l.t<d.e)d.v+=l.delta;
+  for(const st of db.sites)for(const l of st.log)if(!l.pending)for(const d of days)if(l.t>=d.s&&l.t<d.e)d.v+=l.delta;
   const max=Math.max(1,...days.map(d=>d.v));
   return `<div class="bars" style="height:100px">${days.map(d=>`<div><span class="v">${d.v||''}</span><s style="height:${Math.max(d.v/max*100,2)}%;background:var(--ok)"></s><span class="lab">${d.l}</span></div>`).join('')}</div><div class="mut" style="margin-top:6px;font-size:11px">Son 7 gün: günlük yapılan adet</div>`;
 }
@@ -588,6 +725,7 @@ function renderShare(){
   <div style="padding:0 16px"><button class="btn" data-act="shareApp">⇪ Uygulamayı arkadaşına gönder</button></div>
   <div class="help"><b>Adınız</b> (girdiğiniz her kayıtta görünür)<div class="inrow" style="margin-top:8px"><input id="meIn" placeholder="Örn: Ahmet" value="${esc(ME())}"><button class="ibtn" data-act="saveMe" style="background:var(--warn);color:#111">✓</button></div></div>
   ${groupSection()}
+  ${isAdmin()?`<div class="help"><b>🗑 Şantiye silme şifresi</b><br><span class="mut" style="font-size:13px">Şantiyeyi sadece adminler, bu şifreyi girerek silebilir. ${delMeta()?'Şifre belirlenmiş.':'Henüz belirlenmedi.'}</span><div class="qrow"><button data-act="delPass" style="color:var(--warn)">${delMeta()?'✎ Şifreyi değiştir':'＋ Şifre belirle'}</button></div></div>`:''}
   <div class="help" style="${inGroup()?'display:none':''}"><b>İnternetsiz eşleştirme (AirDrop):</b><br>1. <b>Gönder</b>'e basın, paylaşım menüsünde <b>AirDrop</b>'u seçip arkadaşınızın iPhone'una gönderin (WhatsApp da olur).<br>2. Arkadaşınız dosyayı <b>Dosyalar'a kaydeder</b>, uygulamada <b>Al ve birleştir</b>'e basıp dosyayı seçer.<br>3. İki taraftaki girişler toplanır, kimsenin verisi kaybolmaz. Sonra o da size geri gönderirse ikiniz de aynı olursunuz.<br><b>Ekip düzeni:</b> Herkes kendi işini girip dosyayı merkeze (size) gönderir. Siz hepsini sırayla birleştirirsiniz, aynı anda girilen işler toplanır, aynı kayıt iki kez gelse de bir kez sayılır. Sonra güncel dosyayı herkese geri gönderirsiniz.<div class="qrow"><button data-act="syncSend" style="color:var(--warn)">⇪ Gönder</button><button data-act="syncRecv" style="color:var(--ok)">⬇︎ Al ve birleştir</button></div>${syncList()}<div class="mut" style="margin-top:8px;font-size:12px">Aynı adla ayrı telefonlarda açılan şantiye ve kalemler otomatik olarak tek bölümde birleşir.</div></div>
   <div class="help"><b>Görünüm</b><div class="mut" style="margin-top:6px;font-size:13px">Tema</div><div class="opt"><button data-act="set" data-k="theme" data-v="dark" class="${SET.theme==='dark'?'on':''}">🌙 Koyu</button><button data-act="set" data-k="theme" data-v="light" class="${SET.theme==='light'?'on':''}">☀️ Açık</button></div><div class="mut" style="margin-top:10px;font-size:13px">Vurgu rengi</div><div class="sw">${ACCENTS.map(c=>`<button data-act="set" data-k="accent" data-v="${c}" class="${SET.accent===c?'on':''}" style="background:${c}" aria-label="renk"></button>`).join('')}</div><div class="mut" style="margin-top:10px;font-size:13px">Şantiye listesi</div><div class="opt"><button data-act="set" data-k="layout" data-v="foto" class="${SET.layout==='foto'?'on':''}">🖼 Büyük foto</button><button data-act="set" data-k="layout" data-v="liste" class="${SET.layout==='liste'?'on':''}">▤ Küçük foto</button><button data-act="set" data-k="layout" data-v="kompakt" class="${SET.layout==='kompakt'?'on':''}">≡ Sade</button></div></div>
   <div class="help"><b>Android'de kurulum:</b><br>Linki <b>Chrome</b>'da açın, sağ üstteki <b>⋮</b> menüsünden <b>Ana ekrana ekle</b> veya <b>Uygulamayı yükle</b>'ye basın.</div>
@@ -608,7 +746,7 @@ function siteForm(s){
     sh.querySelector('#fPh').onclick=()=>pickPhoto(900,d=>{ph=d;sh.querySelector('#fPv').innerHTML=`<img src="${d}">`});
     sh.querySelector('#fPhX').onclick=()=>{ph='';sh.querySelector('#fPv').innerHTML=''};
     sh.querySelector('#fOk').onclick=()=>{const v=n.value.trim();if(!v)return toast('Ad yazın');if(s){s.name=v;s.updated=Date.now();if((s.photo||'')!==ph){s.photo=ph;s.photoAt=Date.now()}}else{const ns={id:uid(),name:v,created:Date.now(),updated:Date.now(),photo:ph,photoAt:Date.now(),items:[],log:[],issues:[]};db.sites.push(ns);view.site=ns.id;view.filter='all';view.sub='items'}save();closeSheet();render();toast(s?'Kaydedildi':'Şantiye eklendi')};
-    const d=sh.querySelector('#fDel');if(d)d.onclick=()=>{if(!confirm(`"${s.name}" ve içindeki tüm kalemler silinsin mi?`))return;tomb(s.id);db.sites=db.sites.filter(x=>x!==s);view.site=null;save();closeSheet();render();toast('Silindi')};
+    const d=sh.querySelector('#fDel');if(d)d.onclick=()=>{closeSheet();setTimeout(()=>delSiteFlow(s),240)};
   });
 }
 function issueForm(s,x,preset){
@@ -629,7 +767,8 @@ function issueForm(s,x,preset){
   });
 }
 function itemForm(s,it){
-  openSheet(`<h3>${it?'Kalemi düzenle':'Yeni iş kalemi'}</h3><label>İş kalemi</label><input id="fName" placeholder="Örn: Kamera montajı" value="${it?esc(it.name):''}">${it?'':`<div class="sugg">${SUGG.map(x=>`<button data-s="${esc(x)}">${esc(x)}</button>`).join('')}</div>`}<div class="qrow" style="margin-top:0"><div style="flex:1"><label>Toplam miktar</label><input id="fTotal" type="text" inputmode="decimal" placeholder="40" value="${it?it.total:''}"></div><div style="flex:1"><label>Yapılan (şimdiye kadar)</label><input id="fDone" type="text" inputmode="decimal" placeholder="0" value="${it?it.done:''}"></div></div><label>Birim</label><div class="opt" id="fUnits" style="flex-wrap:wrap">${UNITS.map(([u,l])=>`<button data-u="${u}" class="${(it?unitOf(it):'adet')===u?'on':''}" style="flex:1 0 30%">${l}</button>`).join('')}</div><button class="btn" id="fOk">${it?'Kaydet':'Ekle'}</button>${it&&isAdmin()?'<button class="btn del" id="fDel">Kalemi sil</button>':''}`,sh=>{
+  openSheet(`<h3>${it?'Kalemi düzenle':'Yeni iş kalemi'}</h3><label>İş kalemi</label><input id="fName" placeholder="Örn: Kamera montajı" value="${it?esc(it.name):''}">${it?'':`<div class="sugg">${SUGG.map(x=>`<button data-s="${esc(x)}">${esc(x)}</button>`).join('')}</div>`}<div class="qrow" style="margin-top:0"><div style="flex:1"><label>Toplam miktar</label><input id="fTotal" type="text" inputmode="decimal" placeholder="40" value="${it?it.total:''}"></div><div style="flex:1"><label>Yapılan (şimdiye kadar)</label><input id="fDone" type="text" inputmode="decimal" placeholder="0" value="${it?it.done:''}"></div></div><label>Birim</label><div class="opt" id="fUnits" style="flex-wrap:wrap">${UNITS.map(([u,l])=>`<button data-u="${u}" class="${(it?unitOf(it):'adet')===u?'on':''}" style="flex:1 0 30%">${l}</button>`).join('')}</div>${(s.zones||[]).length?`<label>Kat / Mahal</label><div class="opt" id="fZones" style="flex-wrap:wrap">${[...s.zones.map(z=>[z.id,z.name]),['','Genel']].map(([id,n])=>`<button data-z="${id}" class="${(it?(it.zone||''):(view.zone==='all'?'':view.zone))===id?'on':''}" style="flex:1 0 30%">${esc(n)}</button>`).join('')}</div>`:''}<button class="btn" id="fOk">${it?'Kaydet':'Ekle'}</button>${it&&isAdmin()?'<button class="btn del" id="fDel">Kalemi sil</button>':''}`,sh=>{
+    let zone=it?(it.zone||''):(view.zone==='all'?'':view.zone);sh.querySelectorAll('#fZones button').forEach(b=>b.onclick=()=>{zone=b.dataset.z;sh.querySelectorAll('#fZones button').forEach(x=>x.classList.toggle('on',x===b))});
     const n=sh.querySelector('#fName');if(!it)setTimeout(()=>n.focus(),250);
     let unit=it?unitOf(it):'adet';const setU=u=>{unit=u;sh.querySelectorAll('#fUnits button').forEach(b=>b.classList.toggle('on',b.dataset.u===u))};
     sh.querySelectorAll('#fUnits button').forEach(b=>b.onclick=()=>setU(b.dataset.u));
@@ -637,8 +776,8 @@ function itemForm(s,it){
     n.addEventListener('change',()=>{if(!it&&isLen(n.value))setU('m')});
     sh.querySelector('#fOk').onclick=()=>{const name=n.value.trim(),total=num(sh.querySelector('#fTotal').value),done=num(sh.querySelector('#fDone').value);
       if(!name)return toast('Kalem adı yazın');if(total<=0)return toast('Toplam miktarı girin');
-      if(it){if(done!==it.done)s.log.push({id:uid(),by:ME(),t:Date.now(),itemId:it.id,itemName:name,delta:num(done-it.done),note:'düzeltme'});Object.assign(it,{name,total,done:Math.max(0,done),unit,updated:Date.now()})}
-      else{const ni={id:uid(),name,total,done:Math.max(0,done),unit,created:Date.now(),updated:Date.now()};s.items.push(ni);if(done)s.log.push({id:uid(),by:ME(),t:Date.now(),itemId:ni.id,itemName:name,delta:done,note:'başlangıç'})}
+      if(it){if(done!==it.done)s.log.push({id:uid(),by:ME(),t:Date.now(),itemId:it.id,itemName:name,delta:num(done-it.done),note:'düzeltme'});Object.assign(it,{name,total,done:Math.max(0,done),unit,zone,updated:Date.now()})}
+      else{const ni={id:uid(),name,total,done:Math.max(0,done),unit,zone,created:Date.now(),updated:Date.now()};s.items.push(ni);if(done)s.log.push({id:uid(),by:ME(),t:Date.now(),itemId:ni.id,itemName:name,delta:done,note:'başlangıç'})}
       save();closeSheet();render();toast(it?'Kaydedildi':'Kalem eklendi')};
     const d=sh.querySelector('#fDel');if(d)d.onclick=()=>{if(!confirm(`"${it.name}" silinsin mi?`))return;tomb(it.id);s.items=s.items.filter(x=>x!==it);save();closeSheet();render();toast('Silindi')};
   });
@@ -745,12 +884,13 @@ function demo(){
 function mergeData(inc){
   fixIds(inc);
   // 1) Aynı adla ayrı telefonlarda açılmış şantiye/kalemleri eşleştir (id'leri bizimkine çevir)
-  const remapS={},remapI={};
+  const remapS={},remapI={},remapZ={};const mapZ=id=>id?(remapZ[id]||id):'';
   for(const is of inc.sites){
     let s=db.sites.find(x=>x.id===is.id)||db.sites.find(x=>norm(x.name)===norm(is.name));
     if(s&&s.id!==is.id)remapS[is.id]=s.id;
     if(!s)continue;
-    for(const ii of is.items){const it=s.items.find(x=>x.id===ii.id)||s.items.find(x=>norm(x.name)===norm(ii.name));if(it&&it.id!==ii.id)remapI[ii.id]=it.id}
+    s.zones=s.zones||[];for(const z of is.zones||[]){const m=s.zones.find(x=>x.id===z.id)||s.zones.find(x=>norm(x.name)===norm(z.name));if(m){if(m.id!==z.id)remapZ[z.id]=m.id}else s.zones.push({...z})}
+    for(const ii of is.items){const it=s.items.find(x=>x.id===ii.id)||s.items.find(x=>norm(x.name)===norm(ii.name)&&(x.zone||'')===mapZ(ii.zone));if(it&&it.id!==ii.id)remapI[ii.id]=it.id}
   }
   const mapI=id=>remapI[id]||id,mapS=id=>remapS[id]||id;
   const dead=new Set([...(db.deleted||[]),...inc.deleted.map(id=>remapI[id]||remapS[id]||id)]);db.deleted=[...dead];
@@ -758,7 +898,7 @@ function mergeData(inc){
   const fresh=[];let nSite=0,nItem=0,nIss=0;
   for(const is0 of inc.sites){const sid=mapS(is0.id);if(dead.has(sid))continue;
     let s=db.sites.find(x=>x.id===sid);
-    if(!s){s={id:sid,name:is0.name,created:is0.created,updated:is0.updated,photo:is0.photo||'',photoAt:is0.photoAt||0,items:[],log:[],issues:[]};db.sites.push(s);nSite++}
+    if(!s){s={id:sid,name:is0.name,created:is0.created,updated:is0.updated,photo:is0.photo||'',photoAt:is0.photoAt||0,zones:(is0.zones||[]).map(z=>({...z})),items:[],log:[],issues:[]};db.sites.push(s);nSite++}
     else{if((is0.updated||0)>(s.updated||0)){s.name=is0.name;s.updated=is0.updated}
       if((is0.photoAt||0)>(s.photoAt||0)){s.photo=is0.photo||'';s.photoAt=is0.photoAt}}
     s.issues=s.issues||[];
@@ -767,21 +907,23 @@ function mergeData(inc){
     s.files=s.files||[];
     for(const x of is0.files||[]){if(dead.has(x.id))continue;const cur=s.files.find(z=>z.id===x.id);if(!cur){s.files.push({...x});nIss++}else if((x.updated||0)>(cur.updated||0)){Object.assign(cur,x);nIss++}}
     for(const ii of is0.items){const iid=mapI(ii.id);if(dead.has(iid))continue;const it=s.items.find(x=>x.id===iid);
-      if(!it){s.items.push({...ii,id:iid});nItem++}
-      else if((ii.updated||0)>(it.updated||0)){it.name=ii.name;it.total=ii.total;it.unit=ii.unit;it.updated=ii.updated}}
+      if(!it){s.items.push({...ii,id:iid,zone:mapZ(ii.zone)});nItem++}
+      else if((ii.updated||0)>(it.updated||0)){it.name=ii.name;it.total=ii.total;it.unit=ii.unit;it.zone=mapZ(ii.zone);it.updated=ii.updated}}
     // 2) Kayıtlar benzersiz kimlikle birleşir: aynı kayıt iki kez gelse de bir kez sayılır
     const have=new Set(s.log.map(l=>l.id));
-    for(const l of is0.log)if(!have.has(l.id)){const nl={...l,itemId:mapI(l.itemId)};s.log.push(nl);have.add(l.id);if(!before.has(l.id))fresh.push({...nl,sn:s.name})}
+    for(const l of is0.log){if(have.has(l.id)){const cur=s.log.find(z=>z.id===l.id);if(cur&&cur.pending&&!l.pending){cur.pending=false;cur.approvedBy=l.approvedBy;cur.approvedAt=l.approvedAt}continue}const nl={...l,itemId:mapI(l.itemId)};s.log.push(nl);have.add(l.id);if(!before.has(l.id))fresh.push({...nl,sn:s.name})}
     s.log.sort((a,b)=>a.t-b.t);
   }
   db.sites=db.sites.filter(s=>!dead.has(s.id));
   for(const s of db.sites){s.items=s.items.filter(i=>!dead.has(i.id));s.issues=(s.issues||[]).filter(x=>!dead.has(x.id));
     // 3) Yapılan adet = herkesin kayıtlarının toplamı
-    for(const it of s.items){const ls=s.log.filter(l=>l.itemId===it.id);if(ls.length)it.done=Math.max(0,ls.reduce((a,l)=>a+(+l.delta||0),0));it.updated=Math.max(it.updated||0,...ls.map(l=>l.t))}}
+    for(const it of s.items){const ls=s.log.filter(l=>l.itemId===it.id);if(ls.length)it.done=Math.max(0,ls.filter(l=>!l.pending).reduce((a,l)=>a+(+l.delta||0),0));it.updated=Math.max(it.updated||0,...ls.map(l=>l.t))}}
   if(!db.vaultMeta&&inc.vaultMeta)db.vaultMeta=inc.vaultMeta;
   if(db.vaultMeta&&inc.vaultMeta&&db.vaultMeta.salt===inc.vaultMeta.salt){db.vault=db.vault||[];for(const x of inc.vault||[]){if(dead.has(x.id))continue;const cur=db.vault.find(z=>z.id===x.id);if(!cur){db.vault.push({...x});nIss++}else if((x.updated||0)>(cur.updated||0))Object.assign(cur,x)}}
   db.ips=db.ips||[];for(const x of inc.ips||[]){const sid=x.siteId?mapS(x.siteId):'';if(dead.has(x.id))continue;const cur=db.ips.find(z=>z.id===x.id);if(!cur){db.ips.push({...x,siteId:sid});nIss++}else if((x.updated||0)>(cur.updated||0))Object.assign(cur,x,{siteId:sid})}
   db.ips=db.ips.filter(x=>!dead.has(x.id));
+  db.targets=db.targets||[];for(const x of inc.targets||[]){if(dead.has(x.id))continue;const nx={...x,siteId:mapS(x.siteId),itemId:mapI(x.itemId),zone:mapZ(x.zone)};const cur=db.targets.find(z=>z.id===x.id);if(!cur){db.targets.push(nx);nIss++}else if((x.updated||0)>(cur.updated||0))Object.assign(cur,nx)}
+  db.targets=db.targets.filter(x=>!dead.has(x.id)&&!dead.has(x.siteId));
   db.vault=(db.vault||[]).filter(x=>!dead.has(x.id));for(const s of db.sites)s.files=(s.files||[]).filter(x=>!dead.has(x.id));
   const from=inc.sender||'İsimsiz';(db.syncs=db.syncs||{})[from]=Date.now();
   save();return{nSite,nItem,nIss,fresh,from};
@@ -814,7 +956,20 @@ document.addEventListener('click',e=>{
   switch(a){
     case'addSite':siteForm();break;
     case'editSite':siteForm(s);break;
-    case'open':view.site=el.dataset.id;view.filter='all';view.sub='items';view.folder=null;render();break;
+    case'open':view.site=el.dataset.id;view.filter='all';view.sub='items';view.folder=null;view.zone='all';render();break;
+    case'delSite':delSiteFlow(s);break;
+    case'zone':view.zone=el.dataset.z;view.filter='all';render(true);break;
+    case'zoneAdd':zoneAdd(s);break;
+    case'zoneMenu':zoneMenu(s,zoneOf(s,view.zone));break;
+    case'gDay':view.gday=el.dataset.d==='today'?dayKey():shiftDay(view.gday||dayKey(),+el.dataset.d);render(true);break;
+    case'gSite':view.gsite=el.dataset.s;render(true);break;
+    case'goalAdd':goalForm();break;
+    case'gTick':e.stopPropagation();goalTick(db.targets.find(t=>t.id===el.dataset.id),+el.dataset.d);break;
+    case'gOpen':goalOpen(db.targets.find(t=>t.id===el.dataset.id));break;
+    case'gApprove':approveLogs(el.dataset.ids.split(','),true);break;
+    case'gReject':if(confirm('Bu giriş reddedilsin mi? Sayı geri alınır.'))approveLogs(el.dataset.ids.split(','),false);break;
+    case'gApproveAll':if(confirm('Bekleyen tüm girişler onaylansın mı?'))approveLogs(pendingLogs().map(x=>x.l.id),true);break;
+    case'delPass':delPassForm();break;
     case'home':view.site=null;render();break;
     case'reorder':view.reorder=!view.reorder;render();break;
     case'mv':{const i=db.sites.findIndex(x=>x.id===el.dataset.id),j=i+(+el.dataset.d);if(j<0||j>=db.sites.length)break;[db.sites[i],db.sites[j]]=[db.sites[j],db.sites[i]];save();render();break}
@@ -877,7 +1032,7 @@ document.addEventListener('click',e=>{
     case'sitePhoto':pickPhoto(900,d=>{s.photo=d;s.photoAt=Date.now();save();render();toast('Fotoğraf eklendi')});break;
     case'saveMe':{const v=$('#meIn').value.trim();if(!v)return toast('Ad boş olamaz');try{localStorage.setItem(MEKEY,v)}catch(x){}if(online())CLOUD.setName(v);toast('Kaydedildi: '+v);break}
     case'syncRecv':$('#fileIn').dataset.mode='merge';$('#fileIn').click();break;
-    case'csv':{let c='﻿Şantiye;Kalem;Birim;Toplam;Yapılan;Kalan;Son güncelleme\n';for(const s of db.sites)for(const i of s.items)c+=[s.name,i.name,i.unit||'adet',i.total,i.done,Math.max(i.total-i.done,0),i.updated?fmt(i.updated):''].map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(';')+'\n';download(`kalan-is-${stamp()}.csv`,c,'text/csv');break}
+    case'csv':{let c='﻿Şantiye;Mahal;Kalem;Birim;Toplam;Yapılan;Kalan;Son güncelleme\n';for(const s of db.sites)for(const i of s.items)c+=[s.name,zoneName(s,i.zone),i.name,i.unit||'adet',i.total,i.done,Math.max(i.total-i.done,0),i.updated?fmt(i.updated):''].map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(';')+'\n';download(`kalan-is-${stamp()}.csv`,c,'text/csv');break}
     case'wipe':if(inGroup())return toast('Grup verisi buradan silinemez');if(confirm('Tüm şantiyeler ve kayıtlar silinsin mi? Geri alınamaz.')){db={sites:[],updated:Date.now()};save();view.site=null;render();toast('Tümü silindi')}break;
   }
 });

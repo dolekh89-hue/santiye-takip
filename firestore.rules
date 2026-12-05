@@ -24,10 +24,13 @@ service cloud.firestore {
 
       match /{col}/{id} {
         allow read: if isMember(g);
-        allow create: if isMember(g) && col in ['sites', 'items', 'logs', 'issues', 'files', 'vault', 'ips'];
-        allow update: if isMember(g) && col in ['sites', 'items', 'logs', 'issues', 'files', 'vault', 'ips']
-          && (col != 'vault' || id != 'meta' || isAdmin(g));
-        allow delete: if isMember(g) && (col in ['issues', 'files', 'ips'] || isAdmin(g));
+        allow create: if isMember(g) && col in ['sites', 'items', 'logs', 'issues', 'files', 'vault', 'ips', 'targets']
+          && (col != 'logs' || isAdmin(g) || !('targetId' in request.resource.data) || request.resource.data.pending == true);
+        allow update: if isMember(g) && col in ['sites', 'items', 'logs', 'issues', 'files', 'vault', 'ips', 'targets']
+          && (col != 'vault' || id != 'meta' || isAdmin(g))
+          && (col != 'logs' || isAdmin(g));
+        allow delete: if isMember(g) && (col in ['issues', 'files', 'ips'] || isAdmin(g)
+          || (col == 'logs' && resource.data.get('pending', false) == true && resource.data.get('uid', '') == request.auth.uid));
       }
     }
   }
