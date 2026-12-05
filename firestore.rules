@@ -1,0 +1,32 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null; }
+    function memberDoc(g) { return /databases/$(database)/documents/groups/$(g)/members/$(request.auth.uid); }
+    function isMember(g) { return signedIn() && exists(memberDoc(g)); }
+    function isAdmin(g) { return isMember(g) && get(memberDoc(g)).data.role == 'admin'; }
+    function groupData(g) { return get(/databases/$(database)/documents/groups/$(g)).data; }
+
+    match /groups/{g} {
+      allow create: if signedIn() && request.resource.data.adminUid == request.auth.uid;
+      allow read: if isMember(g);
+      allow update, delete: if isAdmin(g);
+
+      match /members/{u} {
+        allow read: if isMember(g);
+        allow create: if signedIn() && u == request.auth.uid && (
+          (request.resource.data.role == 'admin' && groupData(g).adminUid == request.auth.uid) ||
+          (request.resource.data.role == 'user' && request.resource.data.code == groupData(g).code));
+        allow update: if isAdmin(g) ||
+          (signedIn() && u == request.auth.uid && request.resource.data.role == resource.data.role);
+        allow delete: if isAdmin(g) || (signedIn() && u == request.auth.uid);
+      }
+
+      match /{col}/{id} {
+        allow read: if isMember(g);
+        allow create, update: if isMember(g) && col in ['sites', 'items', 'logs', 'issues'];
+        allow delete: if isMember(g) && (col == 'issues' || isAdmin(g));
+      }
+    }
+  }
+}

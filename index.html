@@ -137,6 +137,8 @@ select{appearance:none;-webkit-appearance:none}
 <div class="sheet" id="sheet"></div>
 <div class="toast" id="toast"></div>
 <input type="file" id="fileIn" accept=".json,application/json" style="display:none">
+<script>window.FB_CONFIG={apiKey:"AIzaSyB85od92jnUxEmgoIFoAh2R1fEpdKMuivM",authDomain:"santiye-takip-d9960.firebaseapp.com",projectId:"santiye-takip-d9960",storageBucket:"santiye-takip-d9960.firebasestorage.app",messagingSenderId:"276200485184",appId:"1:276200485184:web:ef54e73c37eba81ef98aa5"};</script>
+<script type="module" src="cloud.js"></script>
 <script>
 "use strict";
 const KEY='santiye-takip-v1';
@@ -150,7 +152,12 @@ const SUGG=['Kamera montajı','Switch montajı','Access Point','Kablo çekimi','
 const ICONS=[['kamera','📷'],['switch','🔀'],['access','📶'],['ap','📶'],['kablo','🧵'],['fiber','💡'],['nvr','💾'],['rack','🗄️'],['kabin','🗄️'],['priz','🔌'],['data','🔌']];
 const icon=n=>{const l=lower(n);for(const[k,v]of ICONS){if(l.split(/\s+/).some(w=>w.startsWith(k)))return v}return '🔧'};
 
-let db=load();let installEvt=null;
+const CACHEKEY='santiye-bulut-onbellek';
+const inGroup=()=>!!localStorage.getItem('santiye-grup');
+const online=()=>!!(window.CLOUD&&CLOUD.active);
+const isAdmin=()=>!online()||CLOUD.role==='admin';
+let db=inGroup()?loadCache():load();let installEvt=null;
+function loadCache(){try{const d=JSON.parse(localStorage.getItem(CACHEKEY));if(d&&Array.isArray(d.sites)){fixIds(d);return d}}catch(e){}return{sites:[],updated:null}}
 window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();installEvt=e;if(view.tab==='share')render()});
 let view={tab:'home',site:null,filter:'all'};
 
@@ -169,7 +176,7 @@ function pickPhoto(max,cb){const i=document.createElement('input');i.type='file'
 const openIss=s=>(s.issues||[]).filter(x=>x.status!=='done');
 function ME(){try{return localStorage.getItem(MEKEY)||''}catch(e){return ''}}
 function tomb(id){(db.deleted=db.deleted||[]).push(id)}
-function save(){db.updated=Date.now();try{localStorage.setItem(KEY,JSON.stringify(db))}catch(e){toast('Telefon hafızası doldu! Bazı fotoğrafları kaldırın veya Yedek alın.')}}
+function save(){db.updated=Date.now();if(inGroup()){if(online())CLOUD.push(db);return}try{localStorage.setItem(KEY,JSON.stringify(db))}catch(e){toast('Telefon hafızası doldu! Bazı fotoğrafları kaldırın veya Yedek alın.')}}
 const site=id=>db.sites.find(s=>s.id===id);
 function stats(items){let total=0,done=0;for(const i of items){total+=+i.total||0;done+=Math.min(+i.done||0,+i.total||0)}const left=total-done;return{total,done,left,leftPct:total?Math.round(left/total*100):0,donePct:total?Math.round(done/total*100):0}}
 const allItems=()=>db.sites.flatMap(s=>s.items);
@@ -178,26 +185,43 @@ function lastLog(){let t=null;for(const s of db.sites)for(const l of s.log)if(!t
 
 function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('show');clearTimeout(t._h);t._h=setTimeout(()=>t.classList.remove('show'),2600)}
 
+/* ---------- bulut bağlantısı ---------- */
+window.cloudApply=function(st){
+  const old=new Map(db.sites.map(s=>[s.id,s]));
+  db.sites=st.sites.map(ns=>{const s=old.get(ns.id)||{id:ns.id};
+    const oi=new Map((s.items||[]).map(i=>[i.id,i]));s.items=ns.items.map(ni=>Object.assign(oi.get(ni.id)||{},ni));
+    const ox=new Map((s.issues||[]).map(i=>[i.id,i]));s.issues=ns.issues.map(nx=>Object.assign(ox.get(nx.id)||{},nx));
+    s.log=ns.log;s.name=ns.name;s.photo=ns.photo;s.photoAt=ns.photoAt;s.created=ns.created;return s});
+  if(view.site&&!site(view.site))view.site=null;
+  try{localStorage.setItem(CACHEKEY,JSON.stringify(db))}catch(e){try{localStorage.setItem(CACHEKEY,JSON.stringify({...db,sites:db.sites.map(s=>({...s,photo:'',issues:s.issues.map(x=>({...x,photo:''}))}))}))}catch(e2){}}
+  render(true);
+};
+window.cloudState=()=>{if(!$('#sheet').classList.contains('open')||true)render(true)};
+window.cloudLeft=()=>{try{localStorage.removeItem(CACHEKEY)}catch(e){}db=load();view.site=null;render()};
+function statusChip(){if(!inGroup())return '';const st=window.CLOUD?CLOUD.status:'connecting';
+  const m={live:['🟢','Canlı'],pending:['🟡','Gönderiliyor'],offline:['🟠','İnternet yok, sonra eşitlenecek'],connecting:['⚪','Bağlanıyor'],off:['⚪','Bağlanıyor']}[st]||['⚪',''];
+  return `<button class="chip" data-tab-go="share" style="margin:0 16px 4px;display:inline-block">${m[0]} ${m[1]}${window.CLOUD&&CLOUD.group?' · '+esc(CLOUD.group.name):''}</button>`}
+
 /* ---------- render ---------- */
-function render(){
+function render(keep){
   document.querySelectorAll('.tabs button').forEach(b=>b.classList.toggle('on',b.dataset.tab===view.tab));
   const a=$('#app');
   if(view.tab==='home'&&view.site&&site(view.site))a.innerHTML=renderSite(site(view.site));
   else if(view.tab==='home'){view.site=null;a.innerHTML=renderHome()}
   else if(view.tab==='report')a.innerHTML=renderReport();
   else a.innerHTML=renderShare();
-  window.scrollTo(0,0);
+  if(!keep)window.scrollTo(0,0);
 }
 
 function ring(donePct,label){return `<div class="ring" style="background:conic-gradient(${colorFor(donePct)} 0 ${donePct}%,var(--line) 0)"><b>${label}</b></div>`}
 
 function renderHome(){
   const st=stats(allItems()),lt=lastLog();
-  let h=`<div class="top"><h1><span>Şantiyeler</span></h1><button class="ibtn" data-act="addSite" aria-label="Şantiye ekle">＋</button></div>`;
+  let h=`<div class="top"><h1><span>Şantiyeler</span></h1><button class="ibtn" data-act="addSite" aria-label="Şantiye ekle">＋</button></div>`+statusChip();
   h+=`<div class="big"><div class="row"><div><small>Tüm şantiyeler · kalan iş</small><div class="n">%${st.leftPct}</div><small>${st.done} / ${st.total} adet tamamlandı · ${st.left} kalan</small>${(()=>{const n=db.sites.reduce((a,x)=>a+openIss(x).length,0);return n?`<div style="margin-top:6px"><span class="badge" style="margin:0">⚠ ${n} açık sorun / anımsatıcı</span></div>`:''})()}</div>${ring(st.donePct,'%'+st.donePct)}</div>`;
   if(db.sites.length){h+=`<div class="bars">${db.sites.map(s=>{const x=stats(s.items);return `<div><span class="v">%${x.leftPct}</span><s style="height:${Math.max(x.leftPct,2)}%;background:${colorFor(x.donePct)}"></s><span class="lab">${esc(s.name)}</span></div>`}).join('')}</div><div class="mut" style="margin-top:6px;font-size:11px">Sütunlar: şantiye bazında kalan iş yüzdesi</div>`}
   h+=`<div class="mut" style="margin-top:8px;font-size:12px">${lt?'Son kayıt: '+fmt(lt):'Henüz kayıt yok'}</div></div>`;
-  if(!db.sites.length)return h+`<div class="empty">Henüz şantiye yok.<br>Sağ üstteki <b>＋</b> ile ilk şantiyenizi ekleyin.<br><br><button class="btn" data-act="addSite">＋ Şantiye ekle</button><button class="btn sec2" data-act="demo">Örnek verilerle dene</button></div>`;
+  if(!db.sites.length)return h+`<div class="empty">Henüz şantiye yok.<br>Sağ üstteki <b>＋</b> ile ilk şantiyenizi ekleyin.<br><br><button class="btn" data-act="addSite">＋ Şantiye ekle</button>${inGroup()?'':'<button class="btn sec2" data-act="demo">Örnek verilerle dene</button>'}</div>`;
   h+=`<div class="sec"><span>Bölümler (${db.sites.length})</span><button data-act="reorder" style="color:var(--warn);font-size:13px">${view.reorder?'Bitti':'Sırala'}</button></div>`;
   db.sites.forEach((s,i)=>{const x=stats(s.items);
     if(view.reorder){h+=`<div class="it"><div class="h"><span>${esc(s.name)}</span><span class="move"><button data-act="mv" data-id="${s.id}" data-d="-1" ${i?'':'disabled style="opacity:.3"'}>↑</button><button data-act="mv" data-id="${s.id}" data-d="1" ${i<db.sites.length-1?'':'disabled style="opacity:.3"'}>↓</button></span></div></div>`;return}
@@ -210,7 +234,7 @@ function renderHome(){
 
 function renderSite(s){
   const st=stats(s.items),lt=s.log.length?s.log[s.log.length-1].t:null;
-  let h=`<div class="top"><h1><button class="back" data-act="home">‹</button><span>${esc(s.name)}</span></h1><span style="display:flex;gap:8px">${s.photo?'':'<button class="ibtn" data-act="sitePhoto" aria-label="Fotoğraf ekle">📷</button>'}<button class="ibtn" data-act="editSite" aria-label="Şantiye ayarları">⋯</button></span></div>`;
+  let h=`<div class="top"><h1><button class="back" data-act="home">‹</button><span>${esc(s.name)}</span></h1><span style="display:flex;gap:8px">${s.photo?'':'<button class="ibtn" data-act="sitePhoto" aria-label="Fotoğraf ekle">📷</button>'}<button class="ibtn" data-act="editSite" aria-label="Şantiye ayarları">⋯</button></span></div>+statusChip();
   if(s.photo)h+=`<div class="banner"><img src="${s.photo}" alt=""><button data-act="sitePhoto">📷 Değiştir</button></div>`;
   const ic=openIss(s).length;
   h+=`<div class="seg"><button data-act="sub" data-v="items" class="${view.sub!=='issues'?'on':''}">İşler</button><button data-act="sub" data-v="issues" class="${view.sub==='issues'?'on':''}">Sorunlar / Notlar${ic?` <span class="badge">${ic}</span>`:''}</button></div>`;
@@ -270,13 +294,32 @@ function weekChart(){
 }
 
 function syncList(){const e=Object.entries(db.syncs||{}).sort((a,b)=>b[1]-a[1]);if(!e.length)return '';return `<div style="margin-top:10px;font-size:13px"><span class="mut">Son alınan dosyalar:</span>${e.map(([k,t])=>`<div style="display:flex;justify-content:space-between;padding:4px 0;border-bottom:1px solid var(--line)"><span>${esc(k)}</span><span class="mut">${fmtShort(t)}</span></div>`).join('')}</div>`}
+function groupSection(){
+  const C=window.CLOUD;
+  if(!C)return `<div class="help"><b>Çevrimiçi grup</b><br><span class="mut">Yükleniyor…</span></div>`;
+  if(!C.available)return `<div class="help"><b>Çevrimiçi grup</b><br><span class="mut">${window.FB_CONFIG?'İnternet bağlantısı kurulamadı. İnternete bağlanıp uygulamayı yeniden açın.':'Çevrimiçi eşitleme henüz kurulmadı.'}</span></div>`;
+  if(!inGroup())return `<div class="help"><b>Çevrimiçi grup (canlı eşitleme)</b><br><span class="mut" style="font-size:13px">Grup kurun, ekibinizi davet edin. Herkesin girdiği veri anında herkese yansır. İnternet yokken girilenler bağlanınca gönderilir.</span>
+    <label style="display:block;font-size:13px;color:var(--mut);margin:12px 0 6px">Yeni grup kur (siz admin olursunuz)</label><div class="inrow"><input id="gName" placeholder="Örn: Teknik Ekip"><button class="ibtn" data-act="gCreate" style="background:var(--warn);color:#111">＋</button></div>
+    <label style="display:block;font-size:13px;color:var(--mut);margin:12px 0 6px">Davet aldıysanız: linki veya kodu yapıştırın</label><div class="inrow"><input id="gJoin" placeholder="Davet linki / kodu" value="${esc(pendingJoin||'')}"><button class="ibtn" data-act="gJoin" style="background:var(--ok);color:#111">→</button></div></div>`;
+  const g=C.group,adm=C.role==='admin';
+  let h=`<div class="help"><b>Grup: ${esc(g?g.name:'…')}</b> <span class="who">${adm?'Admin':'Kullanıcı'}</span><div style="margin:6px 0">${statusChip().replace('margin:0 16px 4px','margin:0')}</div>`;
+  if(g&&adm)h+=`<div class="qrow"><button data-act="gInvite" style="color:var(--warn)">⇪ Davet linki gönder</button><button data-act="gCopy">⧉ Kodu kopyala</button></div><div class="qrow"><button data-act="gNewCode">↻ Linki yenile</button><button data-act="gRename">✎ Grup adı</button></div><div class="mut" style="font-size:12px;margin-top:6px">Linki yenilerseniz eski davet linki çalışmaz, mevcut üyeler etkilenmez.</div>`;
+  h+=`<div class="sec" style="padding:12px 0 4px"><span>Üyeler (${C.members.length})</span></div>`;
+  for(const m of C.members){const me=m.uid===C.uid;h+=`<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid var(--line)"><span>${esc(m.name||'?')}${me?' <span class="mut">(siz)</span>':''} <span class="who">${m.role==='admin'?'Admin':'Kullanıcı'}</span></span>${adm&&!me?`<span class="move"><button data-act="gRole" data-u="${m.uid}" data-r="${m.role==='admin'?'user':'admin'}" style="width:auto;padding:0 10px;font-size:12px">${m.role==='admin'?'Kullanıcı yap':'Admin yap'}</button><button data-act="gKick" data-u="${m.uid}" style="color:var(--bad)">✕</button></span>`:''}</div>`}
+  h+=`<div class="mut" style="font-size:12px;margin-top:8px">${adm?'Admin: üyeleri yönetir, şantiye ve kalem siler. Telefon değişirse admin yetkisi kaybolmasın diye en az bir kişiyi daha admin yapın.':'Kullanıcı: iş girer, şantiye/kalem/sorun ekler. Silme işlemlerini admin yapar.'}</div>
+  <button class="btn del" data-act="gLeave">Gruptan ayrıl</button></div>`;
+  return h;
+}
+let pendingJoin=null;
+function parseInvite(v){const m=String(v||'').match(/join-([A-Za-z0-9]{10,})-([A-Za-z0-9]{6,})/)||String(v||'').trim().match(/^([A-Za-z0-9]{10,})-([A-Za-z0-9]{6,})$/);return m?{gid:m[1],code:m[2]}:null}
 function renderShare(){
   const url=location.href.split('#')[0];
   return `<div class="top"><h1><span>Paylaş ve Ayarlar</span></h1></div>
   ${installEvt?'<div style="padding:0 16px 8px"><button class="btn sec2" data-act="install">📲 Uygulamayı yükle (Android)</button></div>':''}
   <div style="padding:0 16px"><button class="btn" data-act="shareApp">⇪ Uygulamayı arkadaşına gönder</button></div>
   <div class="help"><b>Adınız</b> (girdiğiniz her kayıtta görünür)<div class="inrow" style="margin-top:8px"><input id="meIn" placeholder="Örn: Ahmet" value="${esc(ME())}"><button class="ibtn" data-act="saveMe" style="background:var(--warn);color:#111">✓</button></div></div>
-  <div class="help"><b>Arkadaşlarla eşleştir (ücretsiz, AirDrop):</b><br>1. <b>Gönder</b>'e basın, paylaşım menüsünde <b>AirDrop</b>'u seçip arkadaşınızın iPhone'una gönderin (WhatsApp da olur).<br>2. Arkadaşınız dosyayı <b>Dosyalar'a kaydeder</b>, uygulamada <b>Al ve birleştir</b>'e basıp dosyayı seçer.<br>3. İki taraftaki girişler toplanır, kimsenin verisi kaybolmaz. Sonra o da size geri gönderirse ikiniz de aynı olursunuz.<br><b>Ekip düzeni:</b> Herkes kendi işini girip dosyayı merkeze (size) gönderir. Siz hepsini sırayla birleştirirsiniz, aynı anda girilen işler toplanır, aynı kayıt iki kez gelse de bir kez sayılır. Sonra güncel dosyayı herkese geri gönderirsiniz.<div class="qrow"><button data-act="syncSend" style="color:var(--warn)">⇪ Gönder</button><button data-act="syncRecv" style="color:var(--ok)">⬇︎ Al ve birleştir</button></div>${syncList()}<div class="mut" style="margin-top:8px;font-size:12px">Aynı adla ayrı telefonlarda açılan şantiye ve kalemler otomatik olarak tek bölümde birleşir.</div></div>
+  ${groupSection()}
+  <div class="help" style="${inGroup()?'display:none':''}"><b>İnternetsiz eşleştirme (AirDrop):</b><br>1. <b>Gönder</b>'e basın, paylaşım menüsünde <b>AirDrop</b>'u seçip arkadaşınızın iPhone'una gönderin (WhatsApp da olur).<br>2. Arkadaşınız dosyayı <b>Dosyalar'a kaydeder</b>, uygulamada <b>Al ve birleştir</b>'e basıp dosyayı seçer.<br>3. İki taraftaki girişler toplanır, kimsenin verisi kaybolmaz. Sonra o da size geri gönderirse ikiniz de aynı olursunuz.<br><b>Ekip düzeni:</b> Herkes kendi işini girip dosyayı merkeze (size) gönderir. Siz hepsini sırayla birleştirirsiniz, aynı anda girilen işler toplanır, aynı kayıt iki kez gelse de bir kez sayılır. Sonra güncel dosyayı herkese geri gönderirsiniz.<div class="qrow"><button data-act="syncSend" style="color:var(--warn)">⇪ Gönder</button><button data-act="syncRecv" style="color:var(--ok)">⬇︎ Al ve birleştir</button></div>${syncList()}<div class="mut" style="margin-top:8px;font-size:12px">Aynı adla ayrı telefonlarda açılan şantiye ve kalemler otomatik olarak tek bölümde birleşir.</div></div>
   <div class="help"><b>Görünüm</b><div class="mut" style="margin-top:6px;font-size:13px">Tema</div><div class="opt"><button data-act="set" data-k="theme" data-v="dark" class="${SET.theme==='dark'?'on':''}">🌙 Koyu</button><button data-act="set" data-k="theme" data-v="light" class="${SET.theme==='light'?'on':''}">☀️ Açık</button></div><div class="mut" style="margin-top:10px;font-size:13px">Vurgu rengi</div><div class="sw">${ACCENTS.map(c=>`<button data-act="set" data-k="accent" data-v="${c}" class="${SET.accent===c?'on':''}" style="background:${c}" aria-label="renk"></button>`).join('')}</div><div class="mut" style="margin-top:10px;font-size:13px">Şantiye listesi</div><div class="opt"><button data-act="set" data-k="layout" data-v="foto" class="${SET.layout==='foto'?'on':''}">🖼 Büyük foto</button><button data-act="set" data-k="layout" data-v="liste" class="${SET.layout==='liste'?'on':''}">▤ Küçük foto</button><button data-act="set" data-k="layout" data-v="kompakt" class="${SET.layout==='kompakt'?'on':''}">≡ Sade</button></div></div>
   <div class="help"><b>Android'de kurulum:</b><br>Linki <b>Chrome</b>'da açın, sağ üstteki <b>⋮</b> menüsünden <b>Ana ekrana ekle</b> veya <b>Uygulamayı yükle</b>'ye basın.</div>
   <div class="help"><b>Ana ekrana ekleme (iPhone):</b><br>1. Bu sayfayı <b>Safari</b>'de açın.<br>2. Alttaki <b>Paylaş</b> (□↑) düğmesine basın.<br>3. <b>Ana Ekrana Ekle</b>'yi seçin. Uygulama gibi açılır.</div>
@@ -291,7 +334,7 @@ function closeSheet(){stopRec();$('#sheet').classList.remove('open');$('#sheetbg
 $('#sheetbg').onclick=closeSheet;
 
 function siteForm(s){
-  openSheet(`<h3>${s?'Şantiyeyi düzenle':'Yeni şantiye'}</h3><label>Şantiye adı</label><input id="fName" placeholder="Örn: Şantiye 1 – Merkez Ofis" value="${s?esc(s.name):'Şantiye '+(db.sites.length+1)}"><label>Şantiye fotoğrafı</label><div class="pv" id="fPv">${s&&s.photo?`<img src="${s.photo}">`:''}</div><div class="qrow"><button id="fPh">📷 Fotoğraf çek / seç</button><button id="fPhX" style="color:var(--bad)">Kaldır</button></div><button class="btn" id="fOk">${s?'Kaydet':'Ekle'}</button>${s?'<button class="btn del" id="fDel">Şantiyeyi sil</button>':''}`,sh=>{
+  openSheet(`<h3>${s?'Şantiyeyi düzenle':'Yeni şantiye'}</h3><label>Şantiye adı</label><input id="fName" placeholder="Örn: Şantiye 1 – Merkez Ofis" value="${s?esc(s.name):'Şantiye '+(db.sites.length+1)}"><label>Şantiye fotoğrafı</label><div class="pv" id="fPv">${s&&s.photo?`<img src="${s.photo}">`:''}</div><div class="qrow"><button id="fPh">📷 Fotoğraf çek / seç</button><button id="fPhX" style="color:var(--bad)">Kaldır</button></div><button class="btn" id="fOk">${s?'Kaydet':'Ekle'}</button>${s&&isAdmin()?'<button class="btn del" id="fDel">Şantiyeyi sil</button>':''}`,sh=>{
     const n=sh.querySelector('#fName');let ph=s?s.photo||'':'';if(!s)setTimeout(()=>{n.focus();n.select()},250);
     sh.querySelector('#fPh').onclick=()=>pickPhoto(900,d=>{ph=d;sh.querySelector('#fPv').innerHTML=`<img src="${d}">`});
     sh.querySelector('#fPhX').onclick=()=>{ph='';sh.querySelector('#fPv').innerHTML=''};
@@ -317,7 +360,7 @@ function issueForm(s,x,preset){
   });
 }
 function itemForm(s,it){
-  openSheet(`<h3>${it?'Kalemi düzenle':'Yeni iş kalemi'}</h3><label>İş kalemi</label><input id="fName" placeholder="Örn: Kamera montajı" value="${it?esc(it.name):''}">${it?'':`<div class="sugg">${SUGG.map(x=>`<button data-s="${esc(x)}">${esc(x)}</button>`).join('')}</div>`}<div class="qrow" style="margin-top:0"><div style="flex:1"><label>Toplam adet</label><input id="fTotal" type="number" inputmode="numeric" min="0" placeholder="40" value="${it?it.total:''}"></div><div style="flex:1"><label>Yapılan (şimdiye kadar)</label><input id="fDone" type="number" inputmode="numeric" min="0" placeholder="0" value="${it?it.done:''}"></div></div><label>Birim</label><input id="fUnit" placeholder="adet" value="${it?esc(it.unit||'adet'):'adet'}"><button class="btn" id="fOk">${it?'Kaydet':'Ekle'}</button>${it?'<button class="btn del" id="fDel">Kalemi sil</button>':''}`,sh=>{
+  openSheet(`<h3>${it?'Kalemi düzenle':'Yeni iş kalemi'}</h3><label>İş kalemi</label><input id="fName" placeholder="Örn: Kamera montajı" value="${it?esc(it.name):''}">${it?'':`<div class="sugg">${SUGG.map(x=>`<button data-s="${esc(x)}">${esc(x)}</button>`).join('')}</div>`}<div class="qrow" style="margin-top:0"><div style="flex:1"><label>Toplam adet</label><input id="fTotal" type="number" inputmode="numeric" min="0" placeholder="40" value="${it?it.total:''}"></div><div style="flex:1"><label>Yapılan (şimdiye kadar)</label><input id="fDone" type="number" inputmode="numeric" min="0" placeholder="0" value="${it?it.done:''}"></div></div><label>Birim</label><input id="fUnit" placeholder="adet" value="${it?esc(it.unit||'adet'):'adet'}"><button class="btn" id="fOk">${it?'Kaydet':'Ekle'}</button>${it&&isAdmin()?'<button class="btn del" id="fDel">Kalemi sil</button>':''}`,sh=>{
     const n=sh.querySelector('#fName');if(!it)setTimeout(()=>n.focus(),250);
     sh.querySelectorAll('.sugg button').forEach(b=>b.onclick=()=>{n.value=b.dataset.s;sh.querySelector('#fTotal').focus()});
     sh.querySelector('#fOk').onclick=()=>{const name=n.value.trim(),total=parseInt(sh.querySelector('#fTotal').value)||0,done=parseInt(sh.querySelector('#fDone').value)||0,unit=sh.querySelector('#fUnit').value.trim()||'adet';
@@ -484,6 +527,7 @@ async function sendSync(){
 
 /* ---------- events ---------- */
 document.addEventListener('click',e=>{
+  const tg=e.target.closest('[data-tab-go]');if(tg){view.tab=tg.dataset.tabGo;render();return}
   const tb=e.target.closest('.tabs button');if(tb){view.tab=tb.dataset.tab;if(tb.dataset.tab==='home'&&view.tab==='home'&&!e.target.closest('.on'))view.site=view.site;render();return}
   const el=e.target.closest('[data-act]');if(!el||el.closest('#sheet'))return;
   const a=el.dataset.act,s=view.site&&site(view.site);
@@ -502,8 +546,20 @@ document.addEventListener('click',e=>{
     case'shareReport':shareText('Kalan iş raporu',reportText());break;
     case'shareApp':shareText('Şantiye Takip','Şantiye kalan iş takip uygulaması. Safari\'de açıp Paylaş > Ana Ekrana Ekle ile yükleyebilirsin:',location.href.split('#')[0]);break;
     case'export':download(`santiye-yedek-${stamp()}.json`,JSON.stringify(db,null,1),'application/json');toast('Yedek dosyası indirildi');break;
-    case'import':$('#fileIn').dataset.mode='replace';$('#fileIn').click();break;
+    case'import':if(inGroup())return toast('Grupta yedek yükleme kapalı, önce gruptan ayrılın');$('#fileIn').dataset.mode='replace';$('#fileIn').click();break;
     case'syncSend':sendSync();break;
+    case'gCreate':{const n=$('#gName').value.trim();if(!n)return toast('Grup adı yazın');if(!ME())return askName();el.disabled=true;toast('Grup kuruluyor…');
+      CLOUD.createGroup(n,ME(),db).then(()=>{toast('Grup kuruldu. Şimdi davet linkini gönderin.');render()}).catch(x=>{el.disabled=false;toast('Kurulamadı: '+(x.code||x.message))});break}
+    case'gJoin':{const iv=parseInvite($('#gJoin').value);if(!iv)return toast('Davet linki/kodu geçersiz');if(!ME())return askName();
+      if(db.sites.length){try{localStorage.setItem(KEY,JSON.stringify(db))}catch(x){}}
+      toast('Gruba katılınıyor…');CLOUD.join(iv.gid,iv.code,ME()).then(()=>{pendingJoin=null;history.replaceState(null,'',location.pathname+location.search);db={sites:[],updated:null};view.tab='home';render();toast('Gruba katıldınız')}).catch(x=>toast(x.code==='permission-denied'?'Davet linki geçersiz veya yenilenmiş. Adminden yeni link isteyin.':'Katılınamadı: '+(x.code||x.message)));break}
+    case'gInvite':shareText('Şantiye Takip daveti',`${CLOUD.group.name} grubuna davetlisin.\n1) Linki aç (iPhone: Safari > Paylaş > Ana Ekrana Ekle).\n2) Uygulamayı aç, Ayarlar > "Davet linki / kodu" alanına bu linki yapıştır.\nKod: ${CLOUD.gid}-${CLOUD.group.code}`,CLOUD.inviteLink());break;
+    case'gCopy':navigator.clipboard.writeText(`${CLOUD.gid}-${CLOUD.group.code}`).then(()=>toast('Kod kopyalandı')).catch(()=>toast(`${CLOUD.gid}-${CLOUD.group.code}`));break;
+    case'gNewCode':if(confirm('Eski davet linki geçersiz olsun mu?')){CLOUD.newCode();toast('Yeni link oluşturuldu')}break;
+    case'gRename':{const n=prompt('Grup adı',CLOUD.group.name);if(n&&n.trim())CLOUD.rename(n.trim());break}
+    case'gRole':CLOUD.setRole(el.dataset.u,el.dataset.r);break;
+    case'gKick':if(confirm('Bu üye gruptan çıkarılsın mı?'))CLOUD.remove(el.dataset.u);break;
+    case'gLeave':if(confirm('Gruptan ayrılmak istiyor musunuz? Grup verisi bu telefonda görünmez olur.'))CLOUD.leave();break;
     case'set':SET[el.dataset.k]=el.dataset.v;saveSet();break;
     case'install':if(installEvt){installEvt.prompt();installEvt.userChoice.finally(()=>{installEvt=null;render()})}break;
     case'sub':view.sub=el.dataset.v;render();break;
@@ -512,17 +568,29 @@ document.addEventListener('click',e=>{
     case'issue':{const ss=site(el.dataset.sid),x=ss.issues.find(z=>z.id===el.dataset.id);issueForm(ss,x);break}
     case'issDone':{e.stopPropagation();const ss=site(el.dataset.sid),x=ss.issues.find(z=>z.id===el.dataset.id);x.status='done';x.doneAt=Date.now();x.doneBy=ME();x.updated=Date.now();save();render();toast('Çözüldü olarak işaretlendi');break}
     case'sitePhoto':pickPhoto(900,d=>{s.photo=d;s.photoAt=Date.now();save();render();toast('Fotoğraf eklendi')});break;
-    case'saveMe':{const v=$('#meIn').value.trim();try{localStorage.setItem(MEKEY,v)}catch(x){}toast(v?'Kaydedildi: '+v:'Ad silindi');break}
+    case'saveMe':{const v=$('#meIn').value.trim();if(!v)return toast('Ad boş olamaz');try{localStorage.setItem(MEKEY,v)}catch(x){}if(online())CLOUD.setName(v);toast('Kaydedildi: '+v);break}
     case'syncRecv':$('#fileIn').dataset.mode='merge';$('#fileIn').click();break;
     case'csv':{let c='﻿Şantiye;Kalem;Birim;Toplam;Yapılan;Kalan;Son güncelleme\n';for(const s of db.sites)for(const i of s.items)c+=[s.name,i.name,i.unit||'adet',i.total,i.done,Math.max(i.total-i.done,0),i.updated?fmt(i.updated):''].map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(';')+'\n';download(`kalan-is-${stamp()}.csv`,c,'text/csv');break}
-    case'wipe':if(confirm('Tüm şantiyeler ve kayıtlar silinsin mi? Geri alınamaz.')){db={sites:[],updated:Date.now()};save();view.site=null;render();toast('Tümü silindi')}break;
+    case'wipe':if(inGroup())return toast('Grup verisi buradan silinemez');if(confirm('Tüm şantiyeler ve kayıtlar silinsin mi? Geri alınamaz.')){db={sites:[],updated:Date.now()};save();view.site=null;render();toast('Tümü silindi')}break;
   }
 });
 $('#fileIn').onchange=e=>{const f=e.target.files[0];const tgt=e.target;if(!f)return;const r=new FileReader();r.onload=()=>{try{const d=JSON.parse(r.result);if(!Array.isArray(d.sites))throw 0;
     if(tgt.dataset.mode==='merge'){const m=mergeData(d);view.site=null;view.tab='home';render();mergeReport(m);return}
     if(db.sites.length&&!confirm('Mevcut verilerin yerine yedek yüklensin mi?'))return;delete d.sender;delete d.sentAt;db=d;fixIds(db);save();view.site=null;render();toast('Yedek yüklendi')}catch(x){toast('Dosya okunamadı')}};r.readAsText(f);e.target.value=''};
 window.addEventListener('storage',e=>{if(e.key===KEY){db=load();render()}});
+function askName(){
+  openSheet(`<h3>👋 Hoş geldiniz</h3><div class="mut">Devam etmek için adınızı yazın. Girdiğiniz her iş ve sorunda bu ad görünür.</div><label>Kullanıcı adınız</label><input id="nmIn" placeholder="Örn: Ahmet" autocomplete="name" enterkeyhint="done"><button class="btn" id="nmOk">Devam</button>`,sh=>{
+    const i=sh.querySelector('#nmIn');setTimeout(()=>i.focus(),250);
+    const ok=()=>{const v=i.value.trim();if(v.length<2)return toast('En az 2 harf yazın');localStorage.setItem(MEKEY,v);if(online())CLOUD.setName(v);sheetLocked=false;closeSheet();render();afterName()};
+    sh.querySelector('#nmOk').onclick=ok;i.onkeydown=e=>{if(e.key==='Enter')ok()}});
+  sheetLocked=true;
+}
+function afterName(){if(pendingJoin&&!inGroup()){view.tab='share';render();toast('Davet bulundu. Katılmak için → düğmesine basın.')}}
+let sheetLocked=false;
+$('#sheetbg').onclick=()=>{if(!sheetLocked)closeSheet()};
+{const iv=parseInvite(location.hash);if(iv)pendingJoin=`${iv.gid}-${iv.code}`}
 applySet();render();
+if(!ME())askName();else afterName();
 if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
 </script>
 </body>
