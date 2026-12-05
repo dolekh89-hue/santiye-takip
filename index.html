@@ -119,6 +119,23 @@ input:focus,textarea:focus{border-color:var(--warn)}
 .sw button.on{border-color:var(--tx)}
 .opt{display:flex;gap:8px;margin-top:8px}.opt button{flex:1;background:var(--card2);border-radius:12px;padding:10px 0;font-size:13px;color:var(--mut)}
 .opt .on{background:var(--warn);color:#111;font-weight:700}
+
+.fgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:8px 16px}
+.fold{background:var(--card);border-radius:14px;padding:12px;text-align:left;display:flex;flex-direction:column;gap:6px;min-height:96px;position:relative;overflow:hidden}
+.fold .fi{font-size:28px}.fold b{font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.fold small{color:var(--mut);font-size:12px}
+.fold img{position:absolute;right:0;top:0;width:56px;height:56px;object-fit:cover;border-radius:0 14px 0 12px;opacity:.9}
+.pgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:8px 16px}
+.pgrid button{aspect-ratio:1;border-radius:10px;overflow:hidden;background:var(--card2);padding:0}
+.pgrid img{width:100%;height:100%;object-fit:cover;display:block}
+.note{margin:8px 16px;background:var(--card);border-radius:14px;padding:12px 14px;display:block;width:calc(100% - 32px);text-align:left}
+.note b{display:block;font-size:15px}.note p{color:var(--mut);font-size:13px;margin-top:4px;white-space:pre-wrap;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.note small{display:block;color:var(--mut);font-size:11px;margin-top:6px}
+.crumb{display:flex;align-items:center;gap:8px;margin:10px 16px 2px;font-size:15px}.crumb button{color:var(--warn)}
+.viewer img{width:100%;border-radius:14px;max-height:62vh;object-fit:contain;background:#000}
+.vrow{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:10px 0;border-bottom:1px solid var(--line)}
+.vrow span:first-child{color:var(--mut);font-size:12px;min-width:70px}.vrow b{flex:1;font-weight:500;word-break:break-all;font-family:ui-monospace,Menlo,monospace;font-size:14px}
+.vrow button{background:var(--card2);border-radius:10px;padding:6px 10px;font-size:12px}
+.lock{font-size:46px;text-align:center;margin:26px 0 6px}
 textarea{min-height:90px;resize:vertical;line-height:1.4}
 select{appearance:none;-webkit-appearance:none}
 </style>
@@ -130,6 +147,7 @@ select{appearance:none;-webkit-appearance:none}
   <div class="tabs">
     <button data-tab="home" class="on"><i>▦</i>Şantiyeler</button>
     <button data-tab="report"><i>📊</i>Rapor</button>
+    <button data-tab="vault"><i>🔐</i>Şifreler</button>
     <button data-tab="share"><i>⚙︎</i>Ayarlar</button>
   </div>
 </div>
@@ -148,7 +166,14 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const fmt=t=>new Date(t).toLocaleString('tr-TR',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'});
 const fmtShort=t=>new Date(t).toLocaleString('tr-TR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'});
 const lower=s=>String(s||'').toLocaleLowerCase('tr-TR');
-const SUGG=['Kamera montajı','Switch montajı','Access Point','Kablo çekimi','NVR kurulumu','Rack kabin','Fiber sonlandırma','Priz / Data noktası'];
+const SUGG=['Kamera montajı','Switch montajı','Access Point','Kablo çekimi','Fiber kablo çekimi','Kablo kanalı','NVR kurulumu','Rack kabin','Fiber sonlandırma','Priz / Data noktası'];
+const UNITS=[['adet','Adet'],['m','Metre (m)'],['m²','Metrekare (m²)'],['takım','Takım'],['kg','Kilogram']];
+const unitOf=i=>{const u=lower(i.unit||'adet').trim();return u==='metre'||u==='mt'?'m':u||'adet'};
+const isLen=n=>/kablo|fiber|kanal|boru|hat |hattı|metraj/i.test(n)&&!/sonland|priz|kabin/i.test(n);
+const num=v=>{const x=parseFloat(String(v).replace(/[,_]/,'.'));return isFinite(x)?Math.round(x*100)/100:0};
+const fmtN=v=>(Math.round(v*100)/100).toLocaleString('tr-TR');
+const uLabel=u=>u==='adet'?'adet':u;
+function unitsText(by,mode){return Object.entries(by).map(([u,x])=>mode==='left'?`${fmtN(x.t-x.d)} ${uLabel(u)}`:`${fmtN(x.d)}/${fmtN(x.t)} ${uLabel(u)}`).join(' · ')||'—'}
 const ICONS=[['kamera','📷'],['switch','🔀'],['access','📶'],['ap','📶'],['kablo','🧵'],['fiber','💡'],['nvr','💾'],['rack','🗄️'],['kabin','🗄️'],['priz','🔌'],['data','🔌']];
 const icon=n=>{const l=lower(n);for(const[k,v]of ICONS){if(l.split(/\s+/).some(w=>w.startsWith(k)))return v}return '🔧'};
 
@@ -162,12 +187,15 @@ window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();installEvt=
 let view={tab:'home',site:null,filter:'all'};
 
 function load(){try{const d=JSON.parse(localStorage.getItem(KEY));if(d&&Array.isArray(d.sites)){fixIds(d);return d}}catch(e){}return{sites:[],updated:null}}
-function fixIds(d){d.deleted=d.deleted||[];for(const s of d.sites){s.log=s.log||[];s.items=s.items||[];s.issues=s.issues||[];for(const l of s.log)if(!l.id)l.id=uid()}}
+function fixIds(d){d.deleted=d.deleted||[];d.vault=d.vault||[];for(const s of d.sites){s.log=s.log||[];s.items=s.items||[];s.issues=s.issues||[];s.files=s.files||[];for(const l of s.log)if(!l.id)l.id=uid()}}
 const MEKEY='santiye-ben',SETKEY='santiye-ayar';
 let SET=(()=>{try{return Object.assign({accent:'#ffb020',theme:'dark',layout:'foto'},JSON.parse(localStorage.getItem(SETKEY)||'{}'))}catch(e){return{accent:'#ffb020',theme:'dark',layout:'foto'}}})();
 const ACCENTS=['#ffb020','#3ddc97','#4da3ff','#ff6b6b','#b18cff','#ff8a3d'];
 function applySet(){const r=document.documentElement;r.dataset.theme=SET.theme;r.style.setProperty('--warn',SET.accent);document.querySelector('meta[name=theme-color]').content=SET.theme==='light'?'#f2f3f7':'#0f1420'}
 function saveSet(){try{localStorage.setItem(SETKEY,JSON.stringify(SET))}catch(e){}applySet();render()}
+function shrink(f,max){return new Promise(res=>{const u=URL.createObjectURL(f),im=new Image();im.onload=()=>{const k=Math.min(1,max/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);c.getContext('2d').drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);res(c.toDataURL('image/jpeg',0.62))};im.onerror=()=>{URL.revokeObjectURL(u);res(null)};im.src=u})}
+function pickPhotos(max,cb){const i=document.createElement('input');i.type='file';i.accept='image/*';i.multiple=true;i.style.display='none';document.body.appendChild(i);
+  i.onchange=async()=>{const fs=[...i.files];i.remove();if(!fs.length)return;toast(fs.length+' fotoğraf hazırlanıyor…');const out=[];for(const f of fs){const d=await shrink(f,max);if(d)out.push(d)}cb(out)};i.click()}
 function pickPhoto(max,cb){const i=document.createElement('input');i.type='file';i.accept='image/*';i.style.display='none';document.body.appendChild(i);
   i.onchange=()=>{const f=i.files[0];i.remove();if(!f)return;const u=URL.createObjectURL(f),im=new Image();
     im.onload=()=>{const k=Math.min(1,max/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);c.getContext('2d').drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);cb(c.toDataURL('image/jpeg',0.62))};
@@ -178,7 +206,10 @@ function ME(){try{return localStorage.getItem(MEKEY)||''}catch(e){return ''}}
 function tomb(id){(db.deleted=db.deleted||[]).push(id)}
 function save(){db.updated=Date.now();if(inGroup()){if(online())CLOUD.push(db);return}try{localStorage.setItem(KEY,JSON.stringify(db))}catch(e){toast('Telefon hafızası doldu! Bazı fotoğrafları kaldırın veya Yedek alın.')}}
 const site=id=>db.sites.find(s=>s.id===id);
-function stats(items){let total=0,done=0;for(const i of items){total+=+i.total||0;done+=Math.min(+i.done||0,+i.total||0)}const left=total-done;return{total,done,left,leftPct:total?Math.round(left/total*100):0,donePct:total?Math.round(done/total*100):0}}
+// Yüzde: her kalemin tamamlanma oranının ortalaması (adet ve metre karışık olabildiği için)
+function stats(items){let total=0,done=0,sp=0,n=0;const by={};
+  for(const i of items){const t=+i.total||0,d=Math.min(+i.done||0,t);if(!t)continue;total+=t;done+=d;sp+=d/t;n++;const u=unitOf(i);(by[u]=by[u]||{t:0,d:0});by[u].t+=t;by[u].d+=d}
+  const donePct=n?Math.round(sp/n*100):0;return{total,done,left:total-done,donePct,leftPct:n?100-donePct:0,by,txt:unitsText(by),lefttxt:unitsText(by,'left')}}
 const allItems=()=>db.sites.flatMap(s=>s.items);
 const colorFor=donePct=>donePct>=75?'var(--ok)':donePct>=40?'var(--warn)':'var(--bad)';
 function lastLog(){let t=null;for(const s of db.sites)for(const l of s.log)if(!t||l.t>t)t=l.t;return t}
@@ -191,9 +222,11 @@ window.cloudApply=function(st){
   db.sites=st.sites.map(ns=>{const s=old.get(ns.id)||{id:ns.id};
     const oi=new Map((s.items||[]).map(i=>[i.id,i]));s.items=ns.items.map(ni=>Object.assign(oi.get(ni.id)||{},ni));
     const ox=new Map((s.issues||[]).map(i=>[i.id,i]));s.issues=ns.issues.map(nx=>Object.assign(ox.get(nx.id)||{},nx));
+    const of=new Map((s.files||[]).map(i=>[i.id,i]));s.files=(ns.files||[]).map(nf=>Object.assign(of.get(nf.id)||{},nf));
     s.log=ns.log;s.name=ns.name;s.photo=ns.photo;s.photoAt=ns.photoAt;s.created=ns.created;return s});
+  {const ov=new Map((db.vault||[]).map(v=>[v.id,v]));db.vault=(st.vault||[]).map(nv=>Object.assign(ov.get(nv.id)||{},nv));if(db.vaultMeta&&st.vaultMeta&&db.vaultMeta.salt!==st.vaultMeta.salt)vLock();db.vaultMeta=st.vaultMeta||null;if(VK)vDecryptAll().then(()=>{if(view.tab==='vault')render(true)})}
   if(view.site&&!site(view.site))view.site=null;
-  try{localStorage.setItem(CACHEKEY,JSON.stringify(db))}catch(e){try{localStorage.setItem(CACHEKEY,JSON.stringify({...db,sites:db.sites.map(s=>({...s,photo:'',issues:s.issues.map(x=>({...x,photo:''}))}))}))}catch(e2){}}
+  try{localStorage.setItem(CACHEKEY,JSON.stringify(db))}catch(e){try{localStorage.setItem(CACHEKEY,JSON.stringify({...db,sites:db.sites.map(s=>({...s,photo:'',issues:s.issues.map(x=>({...x,photo:''})),files:(s.files||[]).map(x=>({...x,photo:''}))}))}))}catch(e2){}}
   render(true);
 };
 window.cloudState=()=>{if(!$('#sheet').classList.contains('open')||true)render(true)};
@@ -209,6 +242,7 @@ function render(keep){
   if(view.tab==='home'&&view.site&&site(view.site))a.innerHTML=renderSite(site(view.site));
   else if(view.tab==='home'){view.site=null;a.innerHTML=renderHome()}
   else if(view.tab==='report')a.innerHTML=renderReport();
+  else if(view.tab==='vault')a.innerHTML=renderVault();
   else a.innerHTML=renderShare();
   if(!keep)window.scrollTo(0,0);
 }
@@ -218,7 +252,7 @@ function ring(donePct,label){return `<div class="ring" style="background:conic-g
 function renderHome(){
   const st=stats(allItems()),lt=lastLog();
   let h=`<div class="top"><h1><span>Şantiyeler</span></h1><button class="ibtn" data-act="addSite" aria-label="Şantiye ekle">＋</button></div>`+statusChip();
-  h+=`<div class="big"><div class="row"><div><small>Tüm şantiyeler · kalan iş</small><div class="n">%${st.leftPct}</div><small>${st.done} / ${st.total} adet tamamlandı · ${st.left} kalan</small>${(()=>{const n=db.sites.reduce((a,x)=>a+openIss(x).length,0);return n?`<div style="margin-top:6px"><span class="badge" style="margin:0">⚠ ${n} açık sorun / anımsatıcı</span></div>`:''})()}</div>${ring(st.donePct,'%'+st.donePct)}</div>`;
+  h+=`<div class="big"><div class="row"><div><small>Tüm şantiyeler · kalan iş</small><div class="n">%${st.leftPct}</div><small>Yapılan: ${st.txt}<br>Kalan: ${st.lefttxt}</small>${(()=>{const n=db.sites.reduce((a,x)=>a+openIss(x).length,0);return n?`<div style="margin-top:6px"><span class="badge" style="margin:0">⚠ ${n} açık sorun / anımsatıcı</span></div>`:''})()}</div>${ring(st.donePct,'%'+st.donePct)}</div>`;
   if(db.sites.length){h+=`<div class="bars">${db.sites.map(s=>{const x=stats(s.items);return `<div><span class="v">%${x.leftPct}</span><s style="height:${Math.max(x.leftPct,2)}%;background:${colorFor(x.donePct)}"></s><span class="lab">${esc(s.name)}</span></div>`}).join('')}</div><div class="mut" style="margin-top:6px;font-size:11px">Sütunlar: şantiye bazında kalan iş yüzdesi</div>`}
   h+=`<div class="mut" style="margin-top:8px;font-size:12px">${lt?'Son kayıt: '+fmt(lt):'Henüz kayıt yok'}</div></div>`;
   if(!db.sites.length)return h+`<div class="empty">Henüz şantiye yok.<br>Sağ üstteki <b>＋</b> ile ilk şantiyenizi ekleyin.<br><br><button class="btn" data-act="addSite">＋ Şantiye ekle</button>${inGroup()?'':'<button class="btn sec2" data-act="demo">Örnek verilerle dene</button>'}</div>`;
@@ -226,7 +260,7 @@ function renderHome(){
   db.sites.forEach((s,i)=>{const x=stats(s.items);
     if(view.reorder){h+=`<div class="it"><div class="h"><span>${esc(s.name)}</span><span class="move"><button data-act="mv" data-id="${s.id}" data-d="-1" ${i?'':'disabled style="opacity:.3"'}>↑</button><button data-act="mv" data-id="${s.id}" data-d="1" ${i<db.sites.length-1?'':'disabled style="opacity:.3"'}>↓</button></span></div></div>`;return}
     const oi=openIss(s).length,badge=oi?`<span class="badge">⚠ ${oi}</span>`:'';
-    const body=`<div class="h"><span>${SET.layout==='kompakt'||(!s.photo&&SET.layout==='foto')?'🏗️ ':''}${esc(s.name)}${badge}</span><span style="color:${colorFor(x.donePct)}">%${x.leftPct} kaldı</span></div><div class="k"><span>Kalem <b>${s.items.length}</b></span><span>Yapılan <b>${x.done}/${x.total}</b></span><span>Kalan <b style="color:var(--warn)">${x.left}</b></span></div><div class="bar"><span style="width:${x.donePct}%;background:${colorFor(x.donePct)}"></span></div>`;
+    const body=`<div class="h"><span>${SET.layout==='kompakt'||(!s.photo&&SET.layout==='foto')?'🏗️ ':''}${esc(s.name)}${badge}</span><span style="color:${colorFor(x.donePct)}">%${x.leftPct} kaldı</span></div><div class="k"><span>Kalem <b>${s.items.length}</b></span><span>Yapılan <b>${x.txt}</b></span></div><div class="bar"><span style="width:${x.donePct}%;background:${colorFor(x.donePct)}"></span></div>`;
     if(SET.layout==='liste')h+=`<button class="it row2" data-act="open" data-id="${s.id}">${s.photo?`<img class="thumb" src="${s.photo}" alt="">`:'<span class="thumb">🏗️</span>'}<div class="body">${body}</div></button>`;
     else h+=`<button class="it" data-act="open" data-id="${s.id}">${SET.layout==='foto'&&s.photo?`<img class="cover" src="${s.photo}" alt="">`:''}${body}</button>`});
   return h;
@@ -237,9 +271,10 @@ function renderSite(s){
   let h=`<div class="top"><h1><button class="back" data-act="home">‹</button><span>${esc(s.name)}</span></h1><span style="display:flex;gap:8px">${s.photo?'':'<button class="ibtn" data-act="sitePhoto" aria-label="Fotoğraf ekle">📷</button>'}<button class="ibtn" data-act="editSite" aria-label="Şantiye ayarları">⋯</button></span></div>`+statusChip();
   if(s.photo)h+=`<div class="banner"><img src="${s.photo}" alt=""><button data-act="sitePhoto">📷 Değiştir</button></div>`;
   const ic=openIss(s).length;
-  h+=`<div class="seg"><button data-act="sub" data-v="items" class="${view.sub!=='issues'?'on':''}">İşler</button><button data-act="sub" data-v="issues" class="${view.sub==='issues'?'on':''}">Sorunlar / Notlar${ic?` <span class="badge">${ic}</span>`:''}</button></div>`;
+  h+=`<div class="seg"><button data-act="sub" data-v="items" class="${!view.sub||view.sub==='items'?'on':''}">İşler</button><button data-act="sub" data-v="issues" class="${view.sub==='issues'?'on':''}">Sorunlar${ic?` <span class="badge">${ic}</span>`:''}</button><button data-act="sub" data-v="files" class="${view.sub==='files'?'on':''}">Dosyalar</button></div>`;
   if(view.sub==='issues')return h+renderIssues(s);
-  h+=`<div class="big"><div class="row"><div><small>Kalan iş</small><div class="n">%${st.leftPct}</div><small>${st.done} / ${st.total} adet tamamlandı</small></div><span class="chip">${lt?fmtShort(lt):'kayıt yok'}</span></div>`;
+  if(view.sub==='files')return h+renderFiles(s);
+  h+=`<div class="big"><div class="row"><div><small>Kalan iş</small><div class="n">%${st.leftPct}</div><small>Yapılan: ${st.txt}<br>Kalan: ${st.lefttxt}</small></div><span class="chip">${lt?fmtShort(lt):'kayıt yok'}</span></div>`;
   if(s.items.length)h+=`<div class="bars">${s.items.map(i=>{const p=i.total?Math.round(Math.min(i.done,i.total)/i.total*100):0;return `<div><span class="v">%${p}</span><s style="height:${Math.max(p,2)}%;background:${colorFor(p)}"></s><span class="lab">${esc(shortName(i.name))}</span></div>`}).join('')}</div><div class="mut" style="margin-top:6px;font-size:11px">Sütunlar: kalem bazında tamamlanma yüzdesi</div>`;
   h+=`</div>`;
   const kinds=[...new Set(s.items.map(i=>shortName(i.name)))];
@@ -252,7 +287,7 @@ function renderSite(s){
   if(!s.items.length)h+=`<div class="empty">Bu şantiyede henüz iş kalemi yok.<br>Örn: Kamera montajı – 40 adet</div>`;
   else if(!items.length)h+=`<div class="empty">Bu filtrede kalem yok.</div>`;
   for(const i of items){const p=i.total?Math.round(Math.min(i.done,i.total)/i.total*100):0,left=Math.max(i.total-i.done,0);
-    h+=`<div class="it" data-act="item" data-id="${i.id}"><div class="h"><span>${icon(i.name)} ${esc(i.name)}</span><span style="color:${colorFor(p)}">%${p}</span></div><div class="k"><span>Toplam <b>${i.total}</b></span><span>Yapılan <b>${i.done}</b></span><span>Kalan <b style="color:var(--warn)">${left}</b></span>${i.unit&&i.unit!=='adet'?`<span>${esc(i.unit)}</span>`:''}</div><div class="bar"><span style="width:${p}%;background:${colorFor(p)}"></span></div><div class="foot"><span class="mut" style="font-size:11px">${i.updated?'Güncellendi: '+fmtShort(i.updated):''}</span>${left>0?`<button class="plus" data-act="plus1" data-id="${i.id}">+1</button>`:'<span class="pos" style="font-size:12px">✓ Bitti</span>'}</div></div>`}
+    h+=`<div class="it" data-act="item" data-id="${i.id}"><div class="h"><span>${icon(i.name)} ${esc(i.name)}</span><span style="color:${colorFor(p)}">%${p}</span></div><div class="k"><span>Toplam <b>${fmtN(i.total)} ${esc(uLabel(unitOf(i)))}</b></span><span>Yapılan <b>${fmtN(i.done)}</b></span><span>Kalan <b style="color:var(--warn)">${fmtN(left)}</b></span></div><div class="bar"><span style="width:${p}%;background:${colorFor(p)}"></span></div><div class="foot"><span class="mut" style="font-size:11px">${i.updated?'Güncellendi: '+fmtShort(i.updated):''}</span>${left>0?(unitOf(i)==='adet'?`<button class="plus" data-act="plus1" data-id="${i.id}">+1</button>`:`<button class="plus" data-act="item" data-id="${i.id}">＋ ${esc(unitOf(i))}</button>`):'<span class="pos" style="font-size:12px">✓ Bitti</span>'}</div></div>`}
   h+=`<div style="padding:4px 16px"><button class="btn sec2" data-act="addItem">＋ İş kalemi ekle</button></div>`;
   if(s.log.length){h+=`<div class="sec"><span>Son işlemler</span></div><div class="log">${s.log.slice(-8).reverse().map(l=>logRow(l)).join('')}</div>`}
   return h;
@@ -268,17 +303,131 @@ function renderIssues(s){
   for(const x of list)h+=issRow(x,s);
   return h;
 }
+/* ---------- Dosyalar (klasör, not, fotoğraf) ---------- */
+function folders(s){const m=new Map([['Genel',{n:0,p:0,img:''}]]);for(const f of s.files||[]){const k=f.folder||'Genel';if(!m.has(k))m.set(k,{n:0,p:0,img:''});const x=m.get(k);if(f.type==='note')x.n++;if(f.type==='photo'){x.p++;if(!x.img)x.img=f.photo}}return m}
+function renderFiles(s){
+  const fl=folders(s);
+  if(!view.folder||!fl.has(view.folder)){view.folder=null;
+    let h=`<div class="fgrid">${[...fl].map(([k,x])=>`<button class="fold" data-act="openFolder" data-f="${esc(k)}">${x.img?`<img src="${x.img}" alt="">`:''}<span class="fi">📁</span><b>${esc(k)}</b><small>${x.n} not · ${x.p} foto</small></button>`).join('')}<button class="fold" data-act="newFolder" style="align-items:center;justify-content:center;color:var(--warn)"><span class="fi">＋</span><b>Yeni klasör</b></button></div>`;
+    return h+`<div class="mut" style="padding:4px 18px;font-size:12px">Örn: Projeler, Teslim tutanakları, Kablo güzergâhı, Rack fotoğrafları</div>`}
+  const k=view.folder,list=(s.files||[]).filter(f=>(f.folder||'Genel')===k&&f.type!=='folder').sort((a,b)=>b.t-a.t);
+  const ph=list.filter(f=>f.type==='photo'),nt=list.filter(f=>f.type==='note');
+  let h=`<div class="crumb"><button data-act="closeFolder">‹ Klasörler</button><span class="mut">/</span><b style="flex:1">📁 ${esc(k)}</b>${k!=='Genel'?'<button class="ibtn" data-act="folderMenu">⋯</button>':''}</div>`;
+  h+=`<div class="qrow" style="margin:8px 16px"><button data-act="addNote">📝 Not ekle</button><button data-act="addPhotos">📷 Fotoğraf ekle</button></div>`;
+  if(!list.length)h+=`<div class="empty">Bu klasör boş.<br>Not yazın veya fotoğraf çekin.</div>`;
+  if(ph.length)h+=`<div class="sec"><span>Fotoğraflar (${ph.length})</span></div><div class="pgrid">${ph.map(f=>`<button data-act="viewPhoto" data-id="${f.id}"><img src="${f.photo}" alt="" loading="lazy"></button>`).join('')}</div>`;
+  if(nt.length)h+=`<div class="sec"><span>Notlar (${nt.length})</span></div>${nt.map(f=>`<button class="note" data-act="editNote" data-id="${f.id}"><b>${esc(f.title||'Not')}</b>${f.text?`<p>${esc(f.text)}</p>`:''}<small>${f.by?esc(f.by)+' · ':''}${fmtShort(f.updated||f.t)}</small></button>`).join('')}`;
+  return h;
+}
+function micFor(sh,ta,st){const SR=window.SpeechRecognition||window.webkitSpeechRecognition;const b=sh.querySelector('#fMic');if(!b)return;if(!SR){b.remove();return}
+  b.onclick=()=>{stopRec();rec=new SR();rec.lang='tr-TR';rec.interimResults=true;const base=ta.value?ta.value+' ':'';rec.onresult=e=>{let x='';for(const q of e.results)x+=q[0].transcript;ta.value=base+x};rec.onerror=()=>{st.textContent='Duyulamadı, klavyedeki 🎤 ile de konuşabilirsiniz';ta.focus()};rec.onend=()=>{st.textContent='';rec=null};try{rec.start();st.textContent='Dinliyorum…'}catch(e){ta.focus()}}}
+function noteForm(s,f){
+  openSheet(`<h3>${f?'Notu düzenle':'Yeni not'} <span class="mut" style="font-size:13px">📁 ${esc(f?f.folder||'Genel':view.folder)}</span></h3><label>Başlık</label><input id="nT" placeholder="Örn: Rack kabin ölçüleri" value="${esc(f?f.title:'')}"><label>Not</label><div style="position:relative"><textarea id="nX" style="min-height:160px" placeholder="Yazın veya 🎤 ile konuşun">${esc(f?f.text:'')}</textarea><button class="ibtn" id="fMic" style="position:absolute;right:8px;bottom:10px;background:var(--warn);color:#111">🎤</button></div><div class="listen" id="nSt"></div>${f?`<div class="mut" style="font-size:12px">${f.by?esc(f.by)+' · ':''}${fmt(f.t)}${f.updated&&f.updated!==f.t?' · düzenlendi '+fmtShort(f.updated):''}</div>`:''}<button class="btn" id="nOk">Kaydet</button>${f?'<div class="qrow"><button id="nShare">⇪ Paylaş</button><button id="nDel" style="color:var(--bad)">Sil</button></div>':''}`,sh=>{
+    const t=sh.querySelector('#nT'),x=sh.querySelector('#nX');if(!f)setTimeout(()=>x.focus(),250);micFor(sh,x,sh.querySelector('#nSt'));
+    sh.querySelector('#nOk').onclick=()=>{const title=t.value.trim(),text=x.value.trim();if(!title&&!text)return toast('Bir şey yazın');
+      if(f)Object.assign(f,{title,text,updated:Date.now()});else (s.files=s.files||[]).push({id:uid(),folder:view.folder||'Genel',type:'note',title,text,photo:'',by:ME(),t:Date.now(),updated:Date.now()});
+      save();closeSheet();render(true);toast('Not kaydedildi')};
+    if(f){sh.querySelector('#nDel').onclick=()=>{if(!confirm('Not silinsin mi?'))return;tomb(f.id);s.files=s.files.filter(z=>z!==f);save();closeSheet();render(true)};
+      sh.querySelector('#nShare').onclick=()=>shareText(f.title||'Not',`${f.title?f.title+'\n':''}${f.text}\n— ${s.name} / ${f.folder||'Genel'}`)}
+  });
+}
+function photoView(s,f){
+  openSheet(`<div class="viewer"><img src="${f.photo}" alt=""></div><label>Açıklama</label><input id="pC" placeholder="Örn: 3. kat rack önden" value="${esc(f.title||'')}"><div class="mut" style="font-size:12px;margin-top:6px">📁 ${esc(f.folder||'Genel')} · ${f.by?esc(f.by)+' · ':''}${fmt(f.t)}</div><button class="btn" id="pOk">Kaydet</button><div class="qrow"><button id="pShare">⇪ Paylaş / Kaydet</button><button id="pDel" style="color:var(--bad)">Sil</button></div>`,sh=>{
+    sh.querySelector('#pOk').onclick=()=>{f.title=sh.querySelector('#pC').value.trim();f.updated=Date.now();save();closeSheet();render(true)};
+    sh.querySelector('#pDel').onclick=()=>{if(!confirm('Fotoğraf silinsin mi?'))return;tomb(f.id);s.files=s.files.filter(z=>z!==f);save();closeSheet();render(true)};
+    sh.querySelector('#pShare').onclick=async()=>{try{const b=await (await fetch(f.photo)).blob();const file=new File([b],`${(f.title||s.name).replace(/[^\wçğıöşüÇĞİÖŞÜ -]+/g,'')||'foto'}.jpg`,{type:'image/jpeg'});if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file]});return}const a=document.createElement('a');a.href=f.photo;a.download=file.name;a.click()}catch(e){if(e.name!=='AbortError')toast('Paylaşılamadı')}};
+  });
+}
+
+/* ---------- Şifre kasası (AES-GCM, cihazda şifrelenir) ---------- */
+let VK=null,VDEC=new Map(),vTimer=null;
+const b64=a=>{const u=new Uint8Array(a);let s='';for(let i=0;i<u.length;i+=8192)s+=String.fromCharCode(...u.subarray(i,i+8192));return btoa(s)};
+const ub64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+async function vKey(pass,salt){const k=await crypto.subtle.importKey('raw',new TextEncoder().encode(pass),'PBKDF2',false,['deriveKey']);return crypto.subtle.deriveKey({name:'PBKDF2',salt:ub64(salt),iterations:200000,hash:'SHA-256'},k,{name:'AES-GCM',length:256},false,['encrypt','decrypt'])}
+async function vEnc(key,obj){const iv=crypto.getRandomValues(new Uint8Array(12));const c=await crypto.subtle.encrypt({name:'AES-GCM',iv},key,new TextEncoder().encode(JSON.stringify(obj)));return{iv:b64(iv),enc:b64(c)}}
+async function vDec(key,iv,enc){const p=await crypto.subtle.decrypt({name:'AES-GCM',iv:ub64(iv)},key,ub64(enc));return JSON.parse(new TextDecoder().decode(p))}
+function vLock(){VK=null;VDEC=new Map();clearTimeout(vTimer);if(view.tab==='vault'&&!$('#sheet').classList.contains('open'))render(true)}
+function vTouch(){clearTimeout(vTimer);vTimer=setTimeout(()=>{vLock();if($('#sheet').classList.contains('open')&&$('#sheet').dataset.vault)closeSheet()},10*60e3)}
+document.addEventListener('visibilitychange',()=>{if(document.hidden){clearTimeout(vTimer);vTimer=setTimeout(vLock,3*60e3)}else if(VK)vTouch()});
+async function vDecryptAll(){const m=new Map();for(const v of db.vault||[]){try{m.set(v.id,await vDec(VK,v.iv,v.enc))}catch(e){m.set(v.id,null)}}VDEC=m}
+const CATS={site:'Şantiye',customer:'Müşteri',person:'Kişi'};
+function renderVault(){
+  let h=`<div class="top"><h1><span>Şifreler</span></h1>${VK?'<span style="display:flex;gap:8px"><button class="ibtn" data-act="vAdd" aria-label="Ekle">＋</button><button class="ibtn" data-act="vLock" aria-label="Kilitle">🔒</button></span>':''}</div>`;
+  if(typeof crypto==='undefined'||!crypto.subtle)return h+`<div class="empty">Şifre kasası için uygulamayı https linkinden açın.</div>`;
+  if(!db.vaultMeta){
+    if(!isAdmin())return h+`<div class="lock">🔐</div><div class="empty" style="margin-top:0">Kasa henüz kurulmadı.<br>Grup admini kasa şifresini belirleyince burada şifreleri görebilirsiniz.</div>`;
+    return h+`<div class="lock">🔐</div><div class="help"><b>Kasa şifresi belirleyin</b><br><span style="font-size:13px">Hesap bilgileri ve şifreler bu kasa şifresiyle telefonda şifrelenir, internete şifreli gider. ${inGroup()?'Kasayı açmak için ekibinize bu şifreyi ayrıca söyleyin.':''}</span><label style="display:block;font-size:13px;color:var(--mut);margin:12px 0 6px">Kasa şifresi (en az 6 karakter)</label><input id="vP1" type="password" autocomplete="new-password"><label style="display:block;font-size:13px;color:var(--mut);margin:12px 0 6px">Tekrar</label><input id="vP2" type="password" autocomplete="new-password"><div class="mut" style="font-size:12px;margin-top:8px;color:var(--bad)">Unutulursa kasadaki bilgiler geri getirilemez.</div><button class="btn" data-act="vSetup">Kasayı kur</button></div>`}
+  if(!VK)return h+`<div class="lock">🔒</div><div class="help"><b>Kasa kilitli</b><label style="display:block;font-size:13px;color:var(--mut);margin:12px 0 6px">Kasa şifresi</label><div class="inrow"><input id="vPass" type="password" autocomplete="current-password" enterkeyhint="go"><button class="ibtn" data-act="vUnlock" style="background:var(--warn);color:#111">→</button></div><div class="mut" style="font-size:12px;margin-top:8px">10 dakika işlem yapılmazsa veya uygulama 3 dakika arka planda kalırsa kasa kendiliğinden kilitlenir.</div></div>`;
+  const g=view.vgroup||'site',q=lower(view.vq||'');
+  let list=(db.vault||[]).map(v=>({v,d:VDEC.get(v.id)})).filter(o=>o.d);
+  if(g!=='all')list=list.filter(o=>o.v.cat===g);
+  if(q)list=list.filter(o=>lower([o.d.title,o.d.user,o.d.url,o.d.note,o.v.owner,(site(o.v.siteId)||{}).name].join(' ')).includes(q));
+  const bad=(db.vault||[]).filter(v=>VDEC.get(v.id)===null).length;
+  h+=`<div class="chips">${[['site','🏗️ Şantiye'],['customer','👔 Müşteri'],['person','👤 Kişi'],['all','Tümü']].map(([k,l])=>`<button data-act="vGroup" data-g="${k}" class="${g===k?'on':''}">${l} (${k==='all'?(db.vault||[]).length:(db.vault||[]).filter(v=>v.cat===k).length})</button>`).join('')}</div>`;
+  h+=`<div style="padding:4px 16px"><input id="vQ" placeholder="🔍 Ara: NVR, modem, müşteri adı…" value="${esc(view.vq||'')}"></div>`;
+  const key=o=>g==='all'?CATS[o.v.cat]:o.v.cat==='site'?((site(o.v.siteId)||{}).name||'Şantiyesiz'):(o.v.owner||'İsimsiz');
+  const groups=new Map();for(const o of list.sort((a,b)=>String(a.d.title).localeCompare(String(b.d.title),'tr'))){const k=key(o);if(!groups.has(k))groups.set(k,[]);groups.get(k).push(o)}
+  if(!list.length)h+=`<div class="empty">${(db.vault||[]).length?'Bu görünümde kayıt yok.':'Henüz kayıt yok.<br>Sağ üstteki ＋ ile NVR, modem, switch, müşteri hesabı gibi bilgileri ekleyin.'}</div>`;
+  for(const [k,arr] of [...groups].sort((a,b)=>a[0].localeCompare(b[0],'tr'))){h+=`<div class="sec"><span>${esc(k)}</span><span>${arr.length}</span></div>`;
+    for(const o of arr)h+=`<button class="note" data-act="vOpen" data-id="${o.v.id}"><b>🔑 ${esc(o.d.title||'Kayıt')}</b><p>${o.d.user?'👤 '+esc(o.d.user)+'  ':''}${o.d.url?'🌐 '+esc(o.d.url):''}</p><small>${g==='all'?esc(o.v.cat==='site'?((site(o.v.siteId)||{}).name||''):o.v.owner||'')+' · ':''}${o.v.by?esc(o.v.by)+' · ':''}${fmtShort(o.v.updated||o.v.t)}</small></button>`}
+  if(bad)h+=`<div class="mut" style="padding:8px 18px;font-size:12px">${bad} kayıt bu kasa şifresiyle açılamadı.</div>`;
+  if(isAdmin())h+=`<div style="padding:8px 16px"><button class="btn sec2" data-act="vChange">Kasa şifresini değiştir</button></div>`;
+  return h;
+}
+function genPass(){const a='abcdefghijkmnopqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789!@#$%&*?';const r=crypto.getRandomValues(new Uint8Array(14));return [...r].map(x=>a[x%a.length]).join('')}
+function vForm(v){const d=v?VDEC.get(v.id)||{}:{};const cat=v?v.cat:(view.vgroup&&view.vgroup!=='all'?view.vgroup:'site');
+  const owners=[...new Set((db.vault||[]).map(x=>x.owner).filter(Boolean))];
+  openSheet(`<h3>${v?'Kaydı düzenle':'Yeni şifre / hesap'}</h3><div class="opt" id="vCat">${Object.entries(CATS).map(([k,l])=>`<button data-v="${k}" class="${cat===k?'on':''}">${l}</button>`).join('')}</div>
+  <div id="vSiteW"><label>Şantiye</label><select id="vSite"><option value="">—</option>${db.sites.map(x=>`<option value="${x.id}" ${v&&v.siteId===x.id||(!v&&view.site===x.id)?'selected':''}>${esc(x.name)}</option>`).join('')}</select></div>
+  <div id="vOwnW"><label id="vOwnL">Müşteri / kişi adı</label><input id="vOwn" list="vOwners" value="${esc(v?v.owner||'':'')}" placeholder="Örn: ABC Lojistik / Ahmet Bey"><datalist id="vOwners">${owners.map(o=>`<option value="${esc(o)}">`).join('')}</datalist></div>
+  <label>Başlık</label><input id="vT" placeholder="Örn: NVR admin, Modem, Wi-Fi, Hikvision hesabı" value="${esc(d.title||'')}">
+  <label>Kullanıcı adı</label><input id="vU" autocomplete="off" autocapitalize="off" value="${esc(d.user||'')}">
+  <label>Şifre</label><div class="inrow"><input id="vPw" type="password" autocomplete="new-password" autocapitalize="off" value="${esc(d.pass||'')}"><button class="ibtn" id="vEye">👁</button><button class="ibtn" id="vGen" title="Şifre üret">🎲</button></div>
+  <label>Adres / IP / link</label><input id="vUrl" autocapitalize="off" placeholder="Örn: 192.168.1.64" value="${esc(d.url||'')}">
+  <label>Not</label><textarea id="vN" style="min-height:70px" placeholder="Örn: Seri no, port, Wi-Fi adı">${esc(d.note||'')}</textarea>
+  <button class="btn" id="vOk">Kaydet</button>${v&&isAdmin()?'<button class="btn del" id="vDel">Sil</button>':''}`,sh=>{
+    sh.dataset.vault='1';let c=cat;const upd=()=>{sh.querySelectorAll('#vCat button').forEach(b=>b.classList.toggle('on',b.dataset.v===c));sh.querySelector('#vSiteW').style.display=c==='site'?'':'none';sh.querySelector('#vOwnW').style.display=c==='site'?'none':'';sh.querySelector('#vOwnL').textContent=c==='customer'?'Müşteri adı':'Kişi adı'};upd();
+    sh.querySelectorAll('#vCat button').forEach(b=>b.onclick=()=>{c=b.dataset.v;upd()});
+    const pw=sh.querySelector('#vPw');sh.querySelector('#vEye').onclick=()=>pw.type=pw.type==='password'?'text':'password';sh.querySelector('#vGen').onclick=()=>{pw.value=genPass();pw.type='text'};
+    sh.querySelector('#vOk').onclick=async()=>{if(!VK)return toast('Kasa kilitlendi, tekrar açın');const g=id=>sh.querySelector(id).value.trim();
+      const data={title:g('#vT'),user:g('#vU'),pass:sh.querySelector('#vPw').value,url:g('#vUrl'),note:g('#vN')};if(!data.title)return toast('Başlık yazın');
+      const siteId=c==='site'?g('#vSite'):'',owner=c==='site'?'':g('#vOwn');if(c!=='site'&&!owner)return toast((c==='customer'?'Müşteri':'Kişi')+' adını yazın');
+      const e=await vEnc(VK,data);db.vault=db.vault||[];
+      if(v)Object.assign(v,{cat:c,siteId,owner,iv:e.iv,enc:e.enc,updated:Date.now()});else{v={id:uid(),cat:c,siteId,owner,iv:e.iv,enc:e.enc,by:ME(),t:Date.now(),updated:Date.now()};db.vault.push(v)}
+      VDEC.set(v.id,data);save();vTouch();closeSheet();render(true);toast('Kaydedildi')};
+    const dl=sh.querySelector('#vDel');if(dl)dl.onclick=()=>{if(!confirm('Bu kayıt silinsin mi?'))return;tomb(v.id);db.vault=db.vault.filter(x=>x!==v);save();closeSheet();render(true)};
+  });
+}
+function vOpen(v){const d=VDEC.get(v.id);if(!d)return;vTouch();
+  const row=(l,val,secret)=>val?`<div class="vrow"><span>${l}</span><b data-s="${secret?1:0}" data-v="${esc(val)}">${secret?'••••••••':esc(val)}</b>${secret?'<button data-eye>👁</button>':''}<button data-copy="${esc(val)}">Kopyala</button></div>`:'';
+  openSheet(`<h3>🔑 ${esc(d.title)}</h3><div class="mut" style="font-size:13px">${CATS[v.cat]} · ${esc(v.cat==='site'?((site(v.siteId)||{}).name||'Şantiyesiz'):v.owner||'')}</div>${row('Kullanıcı',d.user)}${row('Şifre',d.pass,true)}${row('Adres',d.url)}${d.note?`<div class="vrow"><span>Not</span><b style="font-family:inherit;white-space:pre-wrap">${esc(d.note)}</b></div>`:''}<div class="mut" style="font-size:12px;margin-top:8px">${v.by?esc(v.by)+' ekledi · ':''}${fmt(v.t)}${v.updated!==v.t?' · güncellendi '+fmtShort(v.updated):''}</div><button class="btn sec2" id="vEd">✎ Düzenle</button>`,sh=>{
+    sh.dataset.vault='1';
+    sh.querySelectorAll('[data-copy]').forEach(b=>b.onclick=()=>{navigator.clipboard.writeText(b.dataset.copy).then(()=>{toast('Kopyalandı');setTimeout(()=>{navigator.clipboard.writeText('').catch(()=>{})},60e3)}).catch(()=>toast('Kopyalanamadı'))});
+    sh.querySelectorAll('[data-eye]').forEach(b=>b.onclick=()=>{const x=b.previousElementSibling;x.textContent=x.textContent.startsWith('•')?x.dataset.v:'••••••••'});
+    sh.querySelector('#vEd').onclick=()=>{closeSheet();setTimeout(()=>vForm(v),240)};
+  });
+}
+async function vSetup(p1,p2){if(p1.length<6)return toast('En az 6 karakter');if(p1!==p2)return toast('Şifreler aynı değil');
+  const salt=b64(crypto.getRandomValues(new Uint8Array(16)));const k=await vKey(p1,salt);const c=await vEnc(k,{ok:'santiye'});
+  db.vaultMeta={kind:'meta',salt,iv:c.iv,check:c.enc,by:ME(),t:Date.now()};VK=k;VDEC=new Map();save();vTouch();render(true);toast('Kasa kuruldu')}
+async function vUnlock(p){if(!p)return;try{const k=await vKey(p,db.vaultMeta.salt);const d=await vDec(k,db.vaultMeta.iv,db.vaultMeta.check);if(d.ok!=='santiye')throw 0;VK=k;await vDecryptAll();vTouch();render(true)}catch(e){toast('Kasa şifresi yanlış')}}
+function vChange(){openSheet(`<h3>Kasa şifresini değiştir</h3><div class="mut" style="font-size:13px">Tüm kayıtlar yeni şifreyle yeniden şifrelenir. Ekibe yeni şifreyi bildirin.</div><label>Yeni kasa şifresi</label><input id="c1" type="password" autocomplete="new-password"><label>Tekrar</label><input id="c2" type="password" autocomplete="new-password"><button class="btn" id="cOk">Değiştir</button>`,sh=>{
+  sh.querySelector('#cOk').onclick=async()=>{const a=sh.querySelector('#c1').value,b=sh.querySelector('#c2').value;if(a.length<6)return toast('En az 6 karakter');if(a!==b)return toast('Şifreler aynı değil');if(!VK)return toast('Önce kasayı açın');
+    await vDecryptAll();const salt=b64(crypto.getRandomValues(new Uint8Array(16)));const k=await vKey(a,salt);
+    for(const v of db.vault||[]){const d=VDEC.get(v.id);if(!d)continue;const e=await vEnc(k,d);v.iv=e.iv;v.enc=e.enc;v.updated=Date.now()}
+    const c=await vEnc(k,{ok:'santiye'});db.vaultMeta={kind:'meta',salt,iv:c.iv,check:c.enc,by:ME(),t:Date.now()};VK=k;save();closeSheet();render(true);toast('Kasa şifresi değişti')}})}
+
 function logRow(l,siteName){return `<div><span>${siteName?`<span class="mut">${esc(siteName)} · </span>`:''}${esc(l.itemName)}${l.by?` <span class="who">${esc(l.by)}</span>`:''} <span class="${l.delta>=0?'pos':'neg'}">${l.delta>=0?'+':''}${l.delta}</span>${l.note?` <span class="mut">– ${esc(l.note)}</span>`:''}</span><span class="d">${fmtShort(l.t)}</span></div>`}
 function shortName(n){const w=String(n).trim().split(/\s+/);return w[0]&&w[0].length>2?w[0]:String(n)}
 
 function renderReport(){
   const st=stats(allItems());
   let h=`<div class="top"><h1><span>Kalan İş Raporu</span></h1><span class="chip">${fmt(Date.now())}</span></div>`;
-  h+=`<div class="big"><div class="row"><div><small>Genel kalan iş</small><div class="n">%${st.leftPct}</div><small>${st.left} adet kaldı · ${st.done}/${st.total} yapıldı</small></div>${ring(st.donePct,'%'+st.donePct)}</div>${weekChart()}</div>`;
+  h+=`<div class="big"><div class="row"><div><small>Genel kalan iş</small><div class="n">%${st.leftPct}</div><small>Kalan: ${st.lefttxt}<br>Yapılan: ${st.txt}</small></div>${ring(st.donePct,'%'+st.donePct)}</div>${weekChart()}</div>`;
   if(!db.sites.length)return h+`<div class="empty">Rapor için önce şantiye ve iş kalemi ekleyin.</div>`;
   h+=`<div style="padding:0 16px"><button class="btn" data-act="shareReport">⇪ Raporu paylaş (WhatsApp vb.)</button></div>`;
   for(const s of db.sites){const x=stats(s.items);
-    h+=`<div class="rep"><div class="h" style="display:flex;justify-content:space-between;font-weight:700"><span>🏗️ ${esc(s.name)}</span><span style="color:${colorFor(x.donePct)}">%${x.leftPct} kaldı</span></div><table><tr><th>Kalem</th><th>Toplam</th><th>Yapılan</th><th>Kalan</th></tr>${s.items.map(i=>`<tr><td>${esc(i.name)}</td><td>${i.total}</td><td>${i.done}</td><td style="color:var(--warn);font-weight:700">${Math.max(i.total-i.done,0)}</td></tr>`).join('')}<tr><td><b>Toplam</b></td><td><b>${x.total}</b></td><td><b>${x.done}</b></td><td style="color:var(--warn)"><b>${x.left}</b></td></tr></table></div>`}
+    h+=`<div class="rep"><div class="h" style="display:flex;justify-content:space-between;font-weight:700"><span>🏗️ ${esc(s.name)}</span><span style="color:${colorFor(x.donePct)}">%${x.leftPct} kaldı</span></div><table><tr><th>Kalem</th><th>Toplam</th><th>Yapılan</th><th>Kalan</th></tr>${s.items.map(i=>`<tr><td>${esc(i.name)} <span class="mut">${esc(uLabel(unitOf(i)))}</span></td><td>${fmtN(i.total)}</td><td>${fmtN(i.done)}</td><td style="color:var(--warn);font-weight:700">${fmtN(Math.max(i.total-i.done,0))}</td></tr>`).join('')}</table><div class="mut" style="font-size:12px;margin-top:6px">Kalan: ${x.lefttxt}</div></div>`}
   const iss=db.sites.flatMap(s=>openIss(s).map(x=>({x,s}))).sort((a,b)=>b.x.t-a.x.t);
   if(iss.length)h+=`<div class="sec"><span>Açık sorunlar / anımsatıcılar (${iss.length})</span></div>${iss.map(o=>issRow(o.x,o.s,true)).join('')}`;
   const logs=db.sites.flatMap(s=>s.log.map(l=>({...l,sn:s.name}))).sort((a,b)=>b.t-a.t).slice(0,30);
@@ -360,12 +509,15 @@ function issueForm(s,x,preset){
   });
 }
 function itemForm(s,it){
-  openSheet(`<h3>${it?'Kalemi düzenle':'Yeni iş kalemi'}</h3><label>İş kalemi</label><input id="fName" placeholder="Örn: Kamera montajı" value="${it?esc(it.name):''}">${it?'':`<div class="sugg">${SUGG.map(x=>`<button data-s="${esc(x)}">${esc(x)}</button>`).join('')}</div>`}<div class="qrow" style="margin-top:0"><div style="flex:1"><label>Toplam adet</label><input id="fTotal" type="number" inputmode="numeric" min="0" placeholder="40" value="${it?it.total:''}"></div><div style="flex:1"><label>Yapılan (şimdiye kadar)</label><input id="fDone" type="number" inputmode="numeric" min="0" placeholder="0" value="${it?it.done:''}"></div></div><label>Birim</label><input id="fUnit" placeholder="adet" value="${it?esc(it.unit||'adet'):'adet'}"><button class="btn" id="fOk">${it?'Kaydet':'Ekle'}</button>${it&&isAdmin()?'<button class="btn del" id="fDel">Kalemi sil</button>':''}`,sh=>{
+  openSheet(`<h3>${it?'Kalemi düzenle':'Yeni iş kalemi'}</h3><label>İş kalemi</label><input id="fName" placeholder="Örn: Kamera montajı" value="${it?esc(it.name):''}">${it?'':`<div class="sugg">${SUGG.map(x=>`<button data-s="${esc(x)}">${esc(x)}</button>`).join('')}</div>`}<div class="qrow" style="margin-top:0"><div style="flex:1"><label>Toplam miktar</label><input id="fTotal" type="text" inputmode="decimal" placeholder="40" value="${it?it.total:''}"></div><div style="flex:1"><label>Yapılan (şimdiye kadar)</label><input id="fDone" type="text" inputmode="decimal" placeholder="0" value="${it?it.done:''}"></div></div><label>Birim</label><div class="opt" id="fUnits" style="flex-wrap:wrap">${UNITS.map(([u,l])=>`<button data-u="${u}" class="${(it?unitOf(it):'adet')===u?'on':''}" style="flex:1 0 30%">${l}</button>`).join('')}</div><button class="btn" id="fOk">${it?'Kaydet':'Ekle'}</button>${it&&isAdmin()?'<button class="btn del" id="fDel">Kalemi sil</button>':''}`,sh=>{
     const n=sh.querySelector('#fName');if(!it)setTimeout(()=>n.focus(),250);
-    sh.querySelectorAll('.sugg button').forEach(b=>b.onclick=()=>{n.value=b.dataset.s;sh.querySelector('#fTotal').focus()});
-    sh.querySelector('#fOk').onclick=()=>{const name=n.value.trim(),total=parseInt(sh.querySelector('#fTotal').value)||0,done=parseInt(sh.querySelector('#fDone').value)||0,unit=sh.querySelector('#fUnit').value.trim()||'adet';
-      if(!name)return toast('Kalem adı yazın');if(total<=0)return toast('Toplam adet girin');
-      if(it){if(done!==it.done)s.log.push({id:uid(),by:ME(),t:Date.now(),itemId:it.id,itemName:name,delta:done-it.done,note:'düzeltme'});Object.assign(it,{name,total,done:Math.max(0,done),unit,updated:Date.now()})}
+    let unit=it?unitOf(it):'adet';const setU=u=>{unit=u;sh.querySelectorAll('#fUnits button').forEach(b=>b.classList.toggle('on',b.dataset.u===u))};
+    sh.querySelectorAll('#fUnits button').forEach(b=>b.onclick=()=>setU(b.dataset.u));
+    sh.querySelectorAll('.sugg button').forEach(b=>b.onclick=()=>{n.value=b.dataset.s;setU(isLen(b.dataset.s)?'m':'adet');sh.querySelector('#fTotal').focus()});
+    n.addEventListener('change',()=>{if(!it&&isLen(n.value))setU('m')});
+    sh.querySelector('#fOk').onclick=()=>{const name=n.value.trim(),total=num(sh.querySelector('#fTotal').value),done=num(sh.querySelector('#fDone').value);
+      if(!name)return toast('Kalem adı yazın');if(total<=0)return toast('Toplam miktarı girin');
+      if(it){if(done!==it.done)s.log.push({id:uid(),by:ME(),t:Date.now(),itemId:it.id,itemName:name,delta:num(done-it.done),note:'düzeltme'});Object.assign(it,{name,total,done:Math.max(0,done),unit,updated:Date.now()})}
       else{const ni={id:uid(),name,total,done:Math.max(0,done),unit,created:Date.now(),updated:Date.now()};s.items.push(ni);if(done)s.log.push({id:uid(),by:ME(),t:Date.now(),itemId:ni.id,itemName:name,delta:done,note:'başlangıç'})}
       save();closeSheet();render();toast(it?'Kaydedildi':'Kalem eklendi')};
     const d=sh.querySelector('#fDel');if(d)d.onclick=()=>{if(!confirm(`"${it.name}" silinsin mi?`))return;tomb(it.id);s.items=s.items.filter(x=>x!==it);save();closeSheet();render();toast('Silindi')};
@@ -373,32 +525,32 @@ function itemForm(s,it){
 }
 function progressForm(s,it){
   const left=Math.max(it.total-it.done,0);
-  openSheet(`<h3>${icon(it.name)} ${esc(it.name)}</h3><div class="mut">Toplam ${it.total} · Yapılan ${it.done} · <span style="color:var(--warn)">Kalan ${left}</span></div><label>Bugün yapılan adet</label><input id="fN" type="number" inputmode="numeric" placeholder="Örn: 4"><div class="qrow"><button data-q="1">+1</button><button data-q="5">+5</button><button data-q="10">+10</button><button data-q="${left}">Hepsi (${left})</button></div><label>Not (isteğe bağlı)</label><input id="fNote" placeholder="Örn: 2. kat koridor"><div class="mut" style="margin-top:6px;font-size:12px">Kayıt zamanı: ${fmt(Date.now())}</div><button class="btn" id="fOk">Kaydet</button><div class="qrow"><button id="fMinus" style="color:var(--bad)">Eksilt (−)</button><button id="fEdit">✎ Düzenle</button></div>`,sh=>{
+  openSheet(`<h3>${icon(it.name)} ${esc(it.name)}</h3><div class="mut">Toplam ${fmtN(it.total)} · Yapılan ${fmtN(it.done)} · <span style="color:var(--warn)">Kalan ${fmtN(left)} ${esc(uLabel(unitOf(it)))}</span></div><label>Bugün yapılan (${esc(uLabel(unitOf(it)))})</label><input id="fN" type="text" inputmode="decimal" placeholder="${unitOf(it)==='adet'?'Örn: 4':'Örn: 85'}"><div class="qrow">${(unitOf(it)==='adet'?[1,5,10]:[10,50,100]).map(q=>`<button data-q="${q}">+${q}</button>`).join('')}<button data-q="${left}" data-all="1">Hepsi (${fmtN(left)})</button></div><label>Not (isteğe bağlı)</label><input id="fNote" placeholder="Örn: 2. kat koridor"><div class="mut" style="margin-top:6px;font-size:12px">Kayıt zamanı: ${fmt(Date.now())}</div><button class="btn" id="fOk">Kaydet</button><div class="qrow"><button id="fMinus" style="color:var(--bad)">Eksilt (−)</button><button id="fEdit">✎ Düzenle</button></div>`,sh=>{
     const n=sh.querySelector('#fN');setTimeout(()=>n.focus(),250);
-    sh.querySelectorAll('[data-q]').forEach(b=>b.onclick=()=>{n.value=(parseInt(n.value)||0)+(+b.dataset.q);if(b.dataset.q==left)n.value=left});
-    const apply=sign=>{const v=parseInt(n.value)||0;if(!v)return toast('Adet girin');addProgress(s,it,sign*v,sh.querySelector('#fNote').value.trim());closeSheet();render()};
+    sh.querySelectorAll('[data-q]').forEach(b=>b.onclick=()=>{n.value=b.dataset.all?left:num(num(n.value)+(+b.dataset.q))});
+    const apply=sign=>{const v=num(n.value);if(!v)return toast('Miktar girin');addProgress(s,it,sign*v,sh.querySelector('#fNote').value.trim());closeSheet();render()};
     sh.querySelector('#fOk').onclick=()=>apply(1);
     sh.querySelector('#fMinus').onclick=()=>apply(-1);
     sh.querySelector('#fEdit').onclick=()=>{closeSheet();setTimeout(()=>itemForm(s,it),240)};
   });
 }
 function addProgress(s,it,delta,note){
-  const before=it.done;it.done=Math.max(0,it.done+delta);const real=it.done-before;if(!real){toast('Değişiklik yok');return false}
+  const before=it.done;it.done=Math.max(0,num(it.done+delta));const real=num(it.done-before);if(!real){toast('Değişiklik yok');return false}
   it.updated=Date.now();s.log.push({id:uid(),by:ME(),t:Date.now(),itemId:it.id,itemName:it.name,delta:real,note:note||''});save();
   const left=Math.max(it.total-it.done,0);
-  toast(`${it.name}: ${real>0?'+':''}${real} → kalan ${left}${it.done>it.total?' (toplamı aştı!)':''}`);return true;
+  toast(`${it.name}: ${real>0?'+':''}${fmtN(real)} ${uLabel(unitOf(it))} → kalan ${fmtN(left)}${it.done>it.total?' (toplamı aştı!)':''}`);return true;
 }
 
 /* ---------- voice ---------- */
 const NUMW={sıfır:0,bir:1,iki:2,üç:3,dört:4,beş:5,altı:6,yedi:7,sekiz:8,dokuz:9,on:10,yirmi:20,otuz:30,kırk:40,elli:50,altmış:60,yetmiş:70,seksen:80,doksan:90,yüz:100,bin:1000};
 function parseNum(text){
-  const m=text.match(/\d+/);if(m)return parseInt(m[0]);
+  const m=text.match(/\d+(?:[.,_]\d+)?/);if(m)return num(m[0]);
   let total=0,cur=0,found=false;
   for(const w of text.split(/\s+/)){const v=NUMW[w];if(v===undefined){if(found&&(cur||total))break;continue}found=true;
     if(v===100){cur=(cur||1)*100}else if(v===1000){total+=(cur||1)*1000;cur=0}else cur+=v}
   return found?total+cur:null;
 }
-function norm(s){return lower(s).replace(/[.,!?;:'"]/g,' ').replace(/\s+/g,' ').trim()}
+function norm(s){return lower(s).replace(/(\d)[.,](\d)/g,'$1_$2').replace(/[.,!?;:'"]/g,' ').replace(/\s+/g,' ').trim()}
 function matchItem(text,items){
   let best=null,score=0;const words=text.split(' ');
   for(const it of items){const iw=norm(it.name).split(' ').filter(w=>w.length>1);let sc=0;
@@ -430,7 +582,7 @@ function stopRec(){if(rec){try{rec.abort()}catch(e){}rec=null}}
 function voiceSheet(){
   const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
   const s=view.site&&site(view.site);
-  openSheet(`<h3>🎤 Konuşarak gir</h3><div class="mut">${s?esc(s.name)+' için':'Şantiye adını da söyleyebilirsiniz'} · Örn: <i>"Kamera 4 adet takıldı"</i>, <i>"Switch 2 eksilt"</i>, <i>"Sorun kat 2 oda 21 tava yok kamera takılamadı"</i></div><label>Söylediğiniz / yazdığınız</label><div class="inrow"><input id="vIn" placeholder="Kamera 4 adet takıldı" enterkeyhint="done"><button class="ibtn" id="vMic" style="background:var(--warn);color:#111">🎤</button></div><div class="listen" id="vSt">${SR?'Dinlemek için 🎤 düğmesine basın':'Kutuya dokunup klavyedeki 🎤 ile konuşun'}</div><button class="btn" id="vOk">Uygula</button>`,sh=>{
+  openSheet(`<h3>🎤 Konuşarak gir</h3><div class="mut">${s?esc(s.name)+' için':'Şantiye adını da söyleyebilirsiniz'} · Örn: <i>"Kamera 4 adet takıldı"</i>, <i>"Kablo 120 metre çekildi"</i>, <i>"Switch 2 eksilt"</i>, <i>"Sorun kat 2 oda 21 tava yok kamera takılamadı"</i></div><label>Söylediğiniz / yazdığınız</label><div class="inrow"><input id="vIn" placeholder="Kamera 4 adet takıldı" enterkeyhint="done"><button class="ibtn" id="vMic" style="background:var(--warn);color:#111">🎤</button></div><div class="listen" id="vSt">${SR?'Dinlemek için 🎤 düğmesine basın':'Kutuya dokunup klavyedeki 🎤 ile konuşun'}</div><button class="btn" id="vOk">Uygula</button>`,sh=>{
     const inp=sh.querySelector('#vIn'),st=sh.querySelector('#vSt');
     const go=()=>{const v=inp.value.trim();if(!v)return toast('Bir şey söyleyin veya yazın');closeSheet();runCommand(v)};
     sh.querySelector('#vOk').onclick=go;inp.onkeydown=e=>{if(e.key==='Enter')go()};
@@ -448,8 +600,8 @@ $('#micBtn').onclick=voiceSheet;
 
 /* ---------- report text / share ---------- */
 function reportText(){
-  const st=stats(allItems());let t=`📊 KALAN İŞ RAPORU\n${fmt(Date.now())}\n\nGenel: %${st.leftPct} kaldı (${st.done}/${st.total} yapıldı, ${st.left} kalan)\n`;
-  for(const s of db.sites){const x=stats(s.items);t+=`\n🏗️ ${s.name} – %${x.leftPct} kaldı\n`;for(const i of s.items)t+=`  • ${i.name}: ${i.done}/${i.total} → kalan ${Math.max(i.total-i.done,0)}\n`;for(const x of openIss(s))t+=`  ${x.type==='rem'?'🔔':'⚠️'} ${x.loc?x.loc+': ':''}${x.text}\n`}
+  const st=stats(allItems());let t=`📊 KALAN İŞ RAPORU\n${fmt(Date.now())}\n\nGenel: %${st.leftPct} kaldı\nYapılan: ${st.txt}\nKalan: ${st.lefttxt}\n`;
+  for(const s of db.sites){const x=stats(s.items);t+=`\n🏗️ ${s.name} – %${x.leftPct} kaldı\n`;for(const i of s.items)t+=`  • ${i.name}: ${fmtN(i.done)}/${fmtN(i.total)} ${uLabel(unitOf(i))} → kalan ${fmtN(Math.max(i.total-i.done,0))}\n`;for(const x of openIss(s))t+=`  ${x.type==='rem'?'🔔':'⚠️'} ${x.loc?x.loc+': ':''}${x.text}\n`}
   return t;
 }
 async function shareText(title,text,url){
@@ -461,9 +613,9 @@ const stamp=()=>new Date().toISOString().slice(0,16).replace(/[:T]/g,'-');
 
 function demo(){
   const now=Date.now(),d=864e5;
-  const mk=(name,items)=>{const s={id:uid(),name,created:now,items:[],log:[]};for(const[n,t,dn]of items){const it={id:uid(),name:n,total:t,done:dn,unit:'adet',created:now,updated:now-Math.random()*3*d};s.items.push(it);let r=dn;let k=0;while(r>0){const v=Math.min(r,1+Math.floor(Math.random()*6));r-=v;s.log.push({id:uid(),t:now-(k++%6)*d-Math.random()*d*.5,itemId:it.id,itemName:n,delta:v,note:''})}}s.log.sort((a,b)=>a.t-b.t);return s};
+  const mk=(name,items)=>{const s={id:uid(),name,created:now,items:[],log:[]};for(const[n,t,dn]of items){const it={id:uid(),name:n,total:t,done:dn,unit:isLen(n)?'m':'adet',created:now,updated:now-Math.random()*3*d};s.items.push(it);let r=dn;let k=0;while(r>0){const v=Math.min(r,Math.max(1,Math.round(t/(5+Math.random()*6))));r-=v;s.log.push({id:uid(),t:now-(k++%6)*d-Math.random()*d*.5,itemId:it.id,itemName:n,delta:v,note:''})}}s.log.sort((a,b)=>a.t-b.t);return s};
   db.sites.push(mk('Şantiye 1 – Merkez Ofis',[['Kamera montajı',40,34],['Switch montajı',10,7],['Access Point',20,8],['NVR kurulumu',2,2]]));
-  db.sites.push(mk('Şantiye 2 – Depo',[['Kamera montajı',24,10],['Kablo çekimi',30,12],['Switch montajı',4,1]]));
+  db.sites.push(mk('Şantiye 2 – Depo',[['Kamera montajı',24,10],['Kablo çekimi',850,320],['Switch montajı',4,1]]));
   db.sites[0].issues=[{id:uid(),t:now-36e5,by:'Örnek',status:'open',type:'issue',text:'Tava imalatı olmadığı için kamera takılamadı',loc:'Kat 2 – Oda 21',itemId:db.sites[0].items[0].id,updated:now-36e5},{id:uid(),t:now-2*d,by:'Örnek',status:'open',type:'rem',text:'Switch kabini anahtarı yönetimden alınacak',loc:'Zemin kat',itemId:'',updated:now-2*d}];
   save();render();toast('Örnek veriler eklendi (Paylaş > Tümünü sil ile temizlenir)');
 }
@@ -491,6 +643,8 @@ function mergeData(inc){
     s.issues=s.issues||[];
     for(const x of is0.issues||[]){if(dead.has(x.id))continue;const nx={...x,itemId:x.itemId?mapI(x.itemId):''};const cur=s.issues.find(z=>z.id===x.id);
       if(!cur){s.issues.push(nx);nIss++}else if((x.updated||0)>(cur.updated||0)){Object.assign(cur,nx);nIss++}}
+    s.files=s.files||[];
+    for(const x of is0.files||[]){if(dead.has(x.id))continue;const cur=s.files.find(z=>z.id===x.id);if(!cur){s.files.push({...x});nIss++}else if((x.updated||0)>(cur.updated||0)){Object.assign(cur,x);nIss++}}
     for(const ii of is0.items){const iid=mapI(ii.id);if(dead.has(iid))continue;const it=s.items.find(x=>x.id===iid);
       if(!it){s.items.push({...ii,id:iid});nItem++}
       else if((ii.updated||0)>(it.updated||0)){it.name=ii.name;it.total=ii.total;it.unit=ii.unit;it.updated=ii.updated}}
@@ -503,6 +657,9 @@ function mergeData(inc){
   for(const s of db.sites){s.items=s.items.filter(i=>!dead.has(i.id));s.issues=(s.issues||[]).filter(x=>!dead.has(x.id));
     // 3) Yapılan adet = herkesin kayıtlarının toplamı
     for(const it of s.items){const ls=s.log.filter(l=>l.itemId===it.id);if(ls.length)it.done=Math.max(0,ls.reduce((a,l)=>a+(+l.delta||0),0));it.updated=Math.max(it.updated||0,...ls.map(l=>l.t))}}
+  if(!db.vaultMeta&&inc.vaultMeta)db.vaultMeta=inc.vaultMeta;
+  if(db.vaultMeta&&inc.vaultMeta&&db.vaultMeta.salt===inc.vaultMeta.salt){db.vault=db.vault||[];for(const x of inc.vault||[]){if(dead.has(x.id))continue;const cur=db.vault.find(z=>z.id===x.id);if(!cur){db.vault.push({...x});nIss++}else if((x.updated||0)>(cur.updated||0))Object.assign(cur,x)}}
+  db.vault=(db.vault||[]).filter(x=>!dead.has(x.id));for(const s of db.sites)s.files=(s.files||[]).filter(x=>!dead.has(x.id));
   const from=inc.sender||'İsimsiz';(db.syncs=db.syncs||{})[from]=Date.now();
   save();return{nSite,nItem,nIss,fresh,from};
 }
@@ -511,7 +668,7 @@ function mergeReport(m){
   const ppl=Object.keys(by);
   let h=`<h3>✓ Eşitleme tamam</h3><div class="mut">Gönderen: <b style="color:var(--tx)">${esc(m.from)}</b> · ${fmt(Date.now())}</div>`;
   if(!m.fresh.length&&!m.nSite&&!m.nItem&&!m.nIss)h+=`<div class="help" style="margin:12px 0">Yeni kayıt yok. Bu dosyadaki her şey zaten sizde vardı (aynı kayıt iki kez sayılmaz).</div>`;
-  else{h+=`<div class="help" style="margin:12px 0">${m.fresh.length} yeni kayıt${m.nSite?`, ${m.nSite} yeni şantiye`:''}${m.nItem?`, ${m.nItem} yeni kalem`:''}${m.nIss?`, ${m.nIss} sorun/not`:''} geldi.</div>`;
+  else{h+=`<div class="help" style="margin:12px 0">${m.fresh.length} yeni kayıt${m.nSite?`, ${m.nSite} yeni şantiye`:''}${m.nItem?`, ${m.nItem} yeni kalem`:''}${m.nIss?`, ${m.nIss} sorun/dosya/şifre kaydı`:''} geldi.</div>`;
     for(const p of ppl){const x=by[p];h+=`<div class="sec" style="padding:8px 2px 4px"><span>${esc(p)}</span><span>${x.n} kayıt · ${x.q>=0?'+':''}${x.q} adet</span></div><div class="log" style="margin:0">${x.rows.slice(-15).reverse().map(l=>logRow(l,l.sn)).join('')}</div>`}}
   h+=`<button class="btn" id="mOk">Tamam</button><div class="mut" style="margin-top:10px;font-size:12px">İpucu: Herkesin aynı güncel veriyle devam etmesi için şimdi Paylaş > Gönder ile güncel dosyayı ekibe geri gönderin.</div>`;
   openSheet(h,sh=>sh.querySelector('#mOk').onclick=closeSheet);
@@ -534,7 +691,7 @@ document.addEventListener('click',e=>{
   switch(a){
     case'addSite':siteForm();break;
     case'editSite':siteForm(s);break;
-    case'open':view.site=el.dataset.id;view.filter='all';view.sub='items';render();break;
+    case'open':view.site=el.dataset.id;view.filter='all';view.sub='items';view.folder=null;render();break;
     case'home':view.site=null;render();break;
     case'reorder':view.reorder=!view.reorder;render();break;
     case'mv':{const i=db.sites.findIndex(x=>x.id===el.dataset.id),j=i+(+el.dataset.d);if(j<0||j>=db.sites.length)break;[db.sites[i],db.sites[j]]=[db.sites[j],db.sites[i]];save();render();break}
@@ -567,6 +724,24 @@ document.addEventListener('click',e=>{
     case'addIssue':issueForm(s);break;
     case'issue':{const ss=site(el.dataset.sid),x=ss.issues.find(z=>z.id===el.dataset.id);issueForm(ss,x);break}
     case'issDone':{e.stopPropagation();const ss=site(el.dataset.sid),x=ss.issues.find(z=>z.id===el.dataset.id);x.status='done';x.doneAt=Date.now();x.doneBy=ME();x.updated=Date.now();save();render();toast('Çözüldü olarak işaretlendi');break}
+    case'openFolder':view.folder=el.dataset.f;render(true);break;
+    case'closeFolder':view.folder=null;render(true);break;
+    case'newFolder':{const n=(prompt('Klasör adı (örn: Teslim tutanakları)')||'').trim();if(!n)break;if(folders(s).has(n)){view.folder=n;render(true);break}(s.files=s.files||[]).push({id:uid(),folder:n,type:'folder',title:n,text:'',photo:'',by:ME(),t:Date.now(),updated:Date.now()});save();view.folder=n;render(true);break}
+    case'folderMenu':{const k=view.folder;const n=prompt(`"${k}" klasörünün yeni adı (silmek için SİL yazın)`,k);if(n===null)break;
+      if(n.trim().toLocaleUpperCase('tr-TR')==='SİL'){const fs=s.files.filter(f=>(f.folder||'Genel')===k);if(!confirm(`Klasör ve içindeki ${fs.filter(f=>f.type!=='folder').length} dosya silinsin mi?`))break;fs.forEach(f=>tomb(f.id));s.files=s.files.filter(f=>(f.folder||'Genel')!==k);view.folder=null}
+      else if(n.trim()&&n.trim()!==k){for(const f of s.files)if((f.folder||'Genel')===k){f.folder=n.trim();if(f.type==='folder')f.title=n.trim();f.updated=Date.now()}view.folder=n.trim()}
+      save();render(true);break}
+    case'addNote':noteForm(s);break;
+    case'editNote':noteForm(s,s.files.find(f=>f.id===el.dataset.id));break;
+    case'addPhotos':pickPhotos(1280,list=>{for(const d of list)(s.files=s.files||[]).push({id:uid(),folder:view.folder||'Genel',type:'photo',title:'',text:'',photo:d,by:ME(),t:Date.now(),updated:Date.now()});save();render(true);toast(list.length+' fotoğraf eklendi')});break;
+    case'viewPhoto':photoView(s,s.files.find(f=>f.id===el.dataset.id));break;
+    case'vSetup':vSetup($('#vP1').value,$('#vP2').value);break;
+    case'vUnlock':vUnlock($('#vPass').value);break;
+    case'vLock':vLock();render(true);toast('Kasa kilitlendi');break;
+    case'vGroup':view.vgroup=el.dataset.g;vTouch();render(true);break;
+    case'vAdd':vTouch();vForm();break;
+    case'vOpen':vOpen(db.vault.find(v=>v.id===el.dataset.id));break;
+    case'vChange':vChange();break;
     case'sitePhoto':pickPhoto(900,d=>{s.photo=d;s.photoAt=Date.now();save();render();toast('Fotoğraf eklendi')});break;
     case'saveMe':{const v=$('#meIn').value.trim();if(!v)return toast('Ad boş olamaz');try{localStorage.setItem(MEKEY,v)}catch(x){}if(online())CLOUD.setName(v);toast('Kaydedildi: '+v);break}
     case'syncRecv':$('#fileIn').dataset.mode='merge';$('#fileIn').click();break;
@@ -574,6 +749,8 @@ document.addEventListener('click',e=>{
     case'wipe':if(inGroup())return toast('Grup verisi buradan silinemez');if(confirm('Tüm şantiyeler ve kayıtlar silinsin mi? Geri alınamaz.')){db={sites:[],updated:Date.now()};save();view.site=null;render();toast('Tümü silindi')}break;
   }
 });
+document.addEventListener('input',e=>{if(e.target.id==='vQ'){view.vq=e.target.value;vTouch();const pos=e.target.selectionStart;render(true);const n=$('#vQ');if(n){n.focus();n.setSelectionRange(pos,pos)}}});
+document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='vPass')vUnlock(e.target.value)});
 $('#fileIn').onchange=e=>{const f=e.target.files[0];const tgt=e.target;if(!f)return;const r=new FileReader();r.onload=()=>{try{const d=JSON.parse(r.result);if(!Array.isArray(d.sites))throw 0;
     if(tgt.dataset.mode==='merge'){const m=mergeData(d);view.site=null;view.tab='home';render();mergeReport(m);return}
     if(db.sites.length&&!confirm('Mevcut verilerin yerine yedek yüklensin mi?'))return;delete d.sender;delete d.sentAt;db=d;fixIds(db);save();view.site=null;render();toast('Yedek yüklendi')}catch(x){toast('Dosya okunamadı')}};r.readAsText(f);e.target.value=''};

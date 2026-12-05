@@ -15,8 +15,8 @@ try{fs=F.initializeFirestore(app,{localCache:F.persistentLocalCache({tabManager:
 if(new URLSearchParams(location.search).has('emu')){A.connectAuthEmulator(auth,'http://localhost:9099',{disableWarnings:true});F.connectFirestoreEmulator(fs,'localhost',8080)}
 C.available=true;
 
-const COLS=['sites','items','logs','issues'];
-const raw={sites:new Map(),items:new Map(),logs:new Map(),issues:new Map()};
+const COLS=['sites','items','logs','issues','files','vault'];
+const raw={sites:new Map(),items:new Map(),logs:new Map(),issues:new Map(),files:new Map(),vault:new Map()};
 const last=new Map();let unsubs=[],got=new Set(),pendingWrites=0;
 const stable=o=>JSON.stringify(o,Object.keys(o).sort());
 const rnd=n=>{const a='abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789';let s='';const r=crypto.getRandomValues(new Uint8Array(n));for(const x of r)s+=a[x%a.length];return s};
@@ -30,18 +30,24 @@ function docsOf(db){const m=new Map();
     m.set('sites/'+s.id,{name:s.name||'',order:i,photo:s.photo||'',photoAt:s.photoAt||0,created:s.created||0});
     s.items.forEach((it,j)=>m.set('items/'+it.id,{siteId:s.id,name:it.name||'',total:+it.total||0,unit:it.unit||'adet',created:it.created||0,order:j}));
     for(const l of s.log)m.set('logs/'+l.id,{siteId:s.id,itemId:l.itemId||'',itemName:l.itemName||'',delta:+l.delta||0,note:l.note||'',by:l.by||'',t:l.t||0});
+    for(const f of s.files||[])m.set('files/'+f.id,{siteId:s.id,folder:f.folder||'Genel',type:f.type||'note',title:f.title||'',text:f.text||'',photo:f.photo||'',by:f.by||'',t:f.t||0,updated:f.updated||0});
     for(const x of s.issues||[])m.set('issues/'+x.id,{siteId:s.id,type:x.type||'issue',text:x.text||'',loc:x.loc||'',itemId:x.itemId||'',photo:x.photo||'',status:x.status||'open',by:x.by||'',t:x.t||0,doneAt:x.doneAt||0,doneBy:x.doneBy||'',updated:x.updated||0});
-  });return m}
+  });
+  for(const v of db.vault||[])m.set('vault/'+v.id,{kind:'entry',cat:v.cat||'site',siteId:v.siteId||'',owner:v.owner||'',iv:v.iv||'',enc:v.enc||'',by:v.by||'',t:v.t||0,updated:v.updated||0});
+  if(db.vaultMeta)m.set('vault/meta',{kind:'meta',salt:db.vaultMeta.salt,iv:db.vaultMeta.iv,check:db.vaultMeta.check,by:db.vaultMeta.by||'',t:db.vaultMeta.t||0});
+  return m}
 
 function struct(){
   const grp=m=>{const g={};for(const[id,d]of m){(g[d.siteId]=g[d.siteId]||[]).push({...d,id})}return g};
-  const I=grp(raw.items),L=grp(raw.logs),X=grp(raw.issues);
+  const I=grp(raw.items),L=grp(raw.logs),X=grp(raw.issues),FL=grp(raw.files);
   const sites=[...raw.sites].map(([id,d])=>({...d,id})).sort((a,b)=>(a.order-b.order)||(a.created-b.created));
   return{sites:sites.map(s=>{
     const log=(L[s.id]||[]).sort((a,b)=>a.t-b.t).map(({siteId,...l})=>l);
     const items=(I[s.id]||[]).sort((a,b)=>((a.order??0)-(b.order??0))||(a.created-b.created)).map(({siteId,order,...it})=>{const ls=log.filter(l=>l.itemId===it.id);return{...it,done:Math.max(0,ls.reduce((a,l)=>a+(+l.delta||0),0)),updated:ls.length?ls[ls.length-1].t:it.created}});
-    const issues=(X[s.id]||[]).map(({siteId,...x})=>x);
-    return{id:s.id,name:s.name,photo:s.photo,photoAt:s.photoAt,created:s.created,items,log,issues}})};
+    const issues=(X[s.id]||[]).map(({siteId,...x})=>x);const files=(FL[s.id]||[]).map(({siteId,...x})=>x);
+    return{id:s.id,name:s.name,photo:s.photo,photoAt:s.photoAt,created:s.created,items,log,issues,files}}),
+    vault:[...raw.vault].filter(([id,d])=>d.kind!=='meta').map(([id,{kind,...d}])=>({...d,id})),
+    vaultMeta:(()=>{const m=raw.vault.get('meta');return m?{...m}:null})()};
 }
 let applyT=null;
 function scheduleApply(){if(got.size<COLS.length)return;clearTimeout(applyT);applyT=setTimeout(()=>{C.synced=true;window.cloudApply&&window.cloudApply(struct())},30)}
