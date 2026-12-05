@@ -78,6 +78,7 @@ input:focus,textarea:focus{border-color:var(--warn)}
 .log div{display:flex;justify-content:space-between;gap:10px;padding:11px 14px;border-bottom:1px solid var(--line);font-size:13px}
 .log div:last-child{border:0}
 .log .d{color:var(--mut);font-size:12px;white-space:nowrap}
+.who{font-size:11px;background:var(--card2);color:var(--mut);border-radius:6px;padding:1px 6px}
 .pos{color:var(--ok);font-weight:700}.neg{color:var(--bad);font-weight:700}
 .toast{position:fixed;left:50%;top:calc(16px + var(--safe-t));transform:translateX(-50%) translateY(-150%);background:#26314a;color:var(--tx);padding:12px 18px;border-radius:14px;z-index:20;transition:transform .25s;font-size:14px;max-width:90%;text-align:center;box-shadow:0 8px 20px rgba(0,0,0,.4)}
 .toast.show{transform:translateX(-50%)}
@@ -125,6 +126,8 @@ let view={tab:'home',site:null,filter:'all'};
 
 function load(){try{const d=JSON.parse(localStorage.getItem(KEY));if(d&&Array.isArray(d.sites)){fixIds(d);return d}}catch(e){}return{sites:[],updated:null}}
 function fixIds(d){d.deleted=d.deleted||[];for(const s of d.sites){s.log=s.log||[];s.items=s.items||[];for(const l of s.log)if(!l.id)l.id=uid()}}
+const MEKEY='santiye-ben';
+function ME(){try{return localStorage.getItem(MEKEY)||''}catch(e){return ''}}
 function tomb(id){(db.deleted=db.deleted||[]).push(id)}
 function save(){db.updated=Date.now();localStorage.setItem(KEY,JSON.stringify(db))}
 const site=id=>db.sites.find(s=>s.id===id);
@@ -183,7 +186,7 @@ function renderSite(s){
   if(s.log.length){h+=`<div class="sec"><span>Son işlemler</span></div><div class="log">${s.log.slice(-8).reverse().map(l=>logRow(l)).join('')}</div>`}
   return h;
 }
-function logRow(l,siteName){return `<div><span>${siteName?`<span class="mut">${esc(siteName)} · </span>`:''}${esc(l.itemName)} <span class="${l.delta>=0?'pos':'neg'}">${l.delta>=0?'+':''}${l.delta}</span>${l.note?` <span class="mut">– ${esc(l.note)}</span>`:''}</span><span class="d">${fmtShort(l.t)}</span></div>`}
+function logRow(l,siteName){return `<div><span>${siteName?`<span class="mut">${esc(siteName)} · </span>`:''}${esc(l.itemName)}${l.by?` <span class="who">${esc(l.by)}</span>`:''} <span class="${l.delta>=0?'pos':'neg'}">${l.delta>=0?'+':''}${l.delta}</span>${l.note?` <span class="mut">– ${esc(l.note)}</span>`:''}</span><span class="d">${fmtShort(l.t)}</span></div>`}
 function shortName(n){const w=String(n).trim().split(/\s+/);return w[0]&&w[0].length>2?w[0]:String(n)}
 
 function renderReport(){
@@ -206,11 +209,13 @@ function weekChart(){
   return `<div class="bars" style="height:100px">${days.map(d=>`<div><span class="v">${d.v||''}</span><s style="height:${Math.max(d.v/max*100,2)}%;background:var(--ok)"></s><span class="lab">${d.l}</span></div>`).join('')}</div><div class="mut" style="margin-top:6px;font-size:11px">Son 7 gün: günlük yapılan adet</div>`;
 }
 
+function syncList(){const e=Object.entries(db.syncs||{}).sort((a,b)=>b[1]-a[1]);if(!e.length)return '';return `<div style="margin-top:10px;font-size:13px"><span class="mut">Son alınan dosyalar:</span>${e.map(([k,t])=>`<div style="display:flex;justify-content:space-between;padding:4px 0;border-bottom:1px solid var(--line)"><span>${esc(k)}</span><span class="mut">${fmtShort(t)}</span></div>`).join('')}</div>`}
 function renderShare(){
   const url=location.href.split('#')[0];
   return `<div class="top"><h1><span>Paylaş ve Ayarlar</span></h1></div>
   <div style="padding:0 16px"><button class="btn" data-act="shareApp">⇪ Uygulamayı arkadaşına gönder</button></div>
-  <div class="help"><b>Arkadaşlarla eşleştir (ücretsiz, AirDrop):</b><br>1. <b>Gönder</b>'e basın, paylaşım menüsünde <b>AirDrop</b>'u seçip arkadaşınızın iPhone'una gönderin (WhatsApp da olur).<br>2. Arkadaşınız dosyayı <b>Dosyalar'a kaydeder</b>, uygulamada <b>Al ve birleştir</b>'e basıp dosyayı seçer.<br>3. İki taraftaki girişler toplanır, kimsenin verisi kaybolmaz. Sonra o da size geri gönderirse ikiniz de aynı olursunuz.<div class="qrow"><button data-act="syncSend" style="color:var(--warn)">⇪ Gönder</button><button data-act="syncRecv" style="color:var(--ok)">⬇︎ Al ve birleştir</button></div><div class="mut" style="margin-top:8px;font-size:12px">İpucu: Şantiyeleri ve kalemleri bir kişi oluşturup önce herkese göndersin. Ayrı telefonlarda aynı adla oluşturulan şantiyeler iki ayrı bölüm olarak görünür.</div></div>
+  <div class="help"><b>Adınız</b> (girdiğiniz her kayıtta görünür)<div class="inrow" style="margin-top:8px"><input id="meIn" placeholder="Örn: Ahmet" value="${esc(ME())}"><button class="ibtn" data-act="saveMe" style="background:var(--warn);color:#111">✓</button></div></div>
+  <div class="help"><b>Arkadaşlarla eşleştir (ücretsiz, AirDrop):</b><br>1. <b>Gönder</b>'e basın, paylaşım menüsünde <b>AirDrop</b>'u seçip arkadaşınızın iPhone'una gönderin (WhatsApp da olur).<br>2. Arkadaşınız dosyayı <b>Dosyalar'a kaydeder</b>, uygulamada <b>Al ve birleştir</b>'e basıp dosyayı seçer.<br>3. İki taraftaki girişler toplanır, kimsenin verisi kaybolmaz. Sonra o da size geri gönderirse ikiniz de aynı olursunuz.<br><b>Ekip düzeni:</b> Herkes kendi işini girip dosyayı merkeze (size) gönderir. Siz hepsini sırayla birleştirirsiniz, aynı anda girilen işler toplanır, aynı kayıt iki kez gelse de bir kez sayılır. Sonra güncel dosyayı herkese geri gönderirsiniz.<div class="qrow"><button data-act="syncSend" style="color:var(--warn)">⇪ Gönder</button><button data-act="syncRecv" style="color:var(--ok)">⬇︎ Al ve birleştir</button></div>${syncList()}<div class="mut" style="margin-top:8px;font-size:12px">Aynı adla ayrı telefonlarda açılan şantiye ve kalemler otomatik olarak tek bölümde birleşir.</div></div>
   <div class="help"><b>Ana ekrana ekleme (iPhone):</b><br>1. Bu sayfayı <b>Safari</b>'de açın.<br>2. Alttaki <b>Paylaş</b> (□↑) düğmesine basın.<br>3. <b>Ana Ekrana Ekle</b>'yi seçin. Uygulama gibi açılır.</div>
   <div class="help"><b>Mikrofonla yazma:</b><br>• Alttaki <b>🎤 Konuşarak gir</b>'e basıp örneğin <i>"Kamera 4 adet takıldı"</i> deyin. Kalem bulunur, yapılan adede eklenir.<br>• <i>"Switch 2 eksilt"</i> geri alır, <i>"Access point toplam 30"</i> toplamı değiştirir.<br>• Mikrofon düğmesi çalışmazsa açılan kutuda klavyedeki <b>🎤</b> simgesine basıp konuşabilirsiniz. Tüm yazı alanlarında klavye mikrofonu çalışır.</div>
   <div class="help"><b>Veriler:</b> Girdiğiniz bilgiler bu telefonda saklanır. Yedeklemek veya yeni telefona tamamen taşımak için (yükleme mevcut verinin yerine geçer):<div class="qrow"><button data-act="export">⬇︎ Yedek al</button><button data-act="import">⬆︎ Yedek yükle</button></div><div class="qrow"><button data-act="csv">📄 Excel (CSV)</button><button data-act="wipe" style="color:var(--bad)">Tümünü sil</button></div><div class="mut" style="margin-top:8px;font-size:12px">${db.updated?'Son değişiklik: '+fmt(db.updated):''}</div></div>
@@ -235,8 +240,8 @@ function itemForm(s,it){
     sh.querySelectorAll('.sugg button').forEach(b=>b.onclick=()=>{n.value=b.dataset.s;sh.querySelector('#fTotal').focus()});
     sh.querySelector('#fOk').onclick=()=>{const name=n.value.trim(),total=parseInt(sh.querySelector('#fTotal').value)||0,done=parseInt(sh.querySelector('#fDone').value)||0,unit=sh.querySelector('#fUnit').value.trim()||'adet';
       if(!name)return toast('Kalem adı yazın');if(total<=0)return toast('Toplam adet girin');
-      if(it){if(done!==it.done)s.log.push({id:uid(),t:Date.now(),itemId:it.id,itemName:name,delta:done-it.done,note:'düzeltme'});Object.assign(it,{name,total,done:Math.max(0,done),unit,updated:Date.now()})}
-      else{const ni={id:uid(),name,total,done:Math.max(0,done),unit,created:Date.now(),updated:Date.now()};s.items.push(ni);if(done)s.log.push({id:uid(),t:Date.now(),itemId:ni.id,itemName:name,delta:done,note:'başlangıç'})}
+      if(it){if(done!==it.done)s.log.push({id:uid(),by:ME(),t:Date.now(),itemId:it.id,itemName:name,delta:done-it.done,note:'düzeltme'});Object.assign(it,{name,total,done:Math.max(0,done),unit,updated:Date.now()})}
+      else{const ni={id:uid(),name,total,done:Math.max(0,done),unit,created:Date.now(),updated:Date.now()};s.items.push(ni);if(done)s.log.push({id:uid(),by:ME(),t:Date.now(),itemId:ni.id,itemName:name,delta:done,note:'başlangıç'})}
       save();closeSheet();render();toast(it?'Kaydedildi':'Kalem eklendi')};
     const d=sh.querySelector('#fDel');if(d)d.onclick=()=>{if(!confirm(`"${it.name}" silinsin mi?`))return;tomb(it.id);s.items=s.items.filter(x=>x!==it);save();closeSheet();render();toast('Silindi')};
   });
@@ -254,7 +259,7 @@ function progressForm(s,it){
 }
 function addProgress(s,it,delta,note){
   const before=it.done;it.done=Math.max(0,it.done+delta);const real=it.done-before;if(!real){toast('Değişiklik yok');return false}
-  it.updated=Date.now();s.log.push({id:uid(),t:Date.now(),itemId:it.id,itemName:it.name,delta:real,note:note||''});save();
+  it.updated=Date.now();s.log.push({id:uid(),by:ME(),t:Date.now(),itemId:it.id,itemName:it.name,delta:real,note:note||''});save();
   const left=Math.max(it.total-it.done,0);
   toast(`${it.name}: ${real>0?'+':''}${real} → kalan ${left}${it.done>it.total?' (toplamı aştı!)':''}`);return true;
 }
@@ -287,7 +292,7 @@ function runCommand(raw){
   const n=parseNum(text.replace(/şantiye\s*\d+/,''));
   if(!it)return toast(`"${raw}" – kalem bulunamadı (${s.name})`);
   if(n===null)return toast(`${it.name}: adet anlaşılamadı`);
-  if(/toplam/.test(text)){s.log.push({id:uid(),t:Date.now(),itemId:it.id,itemName:it.name,delta:0,note:`toplam ${it.total}→${n}`});it.total=n;it.updated=Date.now();save();toast(`${it.name}: toplam ${n}`)}
+  if(/toplam/.test(text)){s.log.push({id:uid(),by:ME(),t:Date.now(),itemId:it.id,itemName:it.name,delta:0,note:`toplam ${it.total}→${n}`});it.total=n;it.updated=Date.now();save();toast(`${it.name}: toplam ${n}`)}
   else{const neg=/(eksilt|çıkar|geri al|düş|iptal|sil|eksi)/.test(text);addProgress(s,it,neg?-n:n,'sesle: '+raw)}
   view.site=s.id;view.tab='home';render();
 }
@@ -335,25 +340,51 @@ function demo(){
 
 /* ---------- eşleştirme (AirDrop) ---------- */
 function mergeData(inc){
-  fixIds(inc);const dead=new Set([...(db.deleted||[]),...inc.deleted]);db.deleted=[...dead];
-  let nSite=0,nLog=0;
-  for(const is of inc.sites){if(dead.has(is.id))continue;
-    let s=db.sites.find(x=>x.id===is.id);
-    if(!s){s={...is,items:[],log:[]};db.sites.push(s);nSite++}
-    else if((is.updated||0)>(s.updated||0))s.name=is.name;
-    for(const ii of is.items){if(dead.has(ii.id))continue;const it=s.items.find(x=>x.id===ii.id);
-      if(!it)s.items.push({...ii});else if((ii.updated||0)>(it.updated||0)){it.name=ii.name;it.total=ii.total;it.unit=ii.unit;it.updated=ii.updated}}
-    const have=new Set(s.log.map(l=>l.id));for(const l of is.log)if(!have.has(l.id)){s.log.push(l);nLog++}
+  fixIds(inc);
+  // 1) Aynı adla ayrı telefonlarda açılmış şantiye/kalemleri eşleştir (id'leri bizimkine çevir)
+  const remapS={},remapI={};
+  for(const is of inc.sites){
+    let s=db.sites.find(x=>x.id===is.id)||db.sites.find(x=>norm(x.name)===norm(is.name));
+    if(s&&s.id!==is.id)remapS[is.id]=s.id;
+    if(!s)continue;
+    for(const ii of is.items){const it=s.items.find(x=>x.id===ii.id)||s.items.find(x=>norm(x.name)===norm(ii.name));if(it&&it.id!==ii.id)remapI[ii.id]=it.id}
+  }
+  const mapI=id=>remapI[id]||id,mapS=id=>remapS[id]||id;
+  const dead=new Set([...(db.deleted||[]),...inc.deleted.map(id=>remapI[id]||remapS[id]||id)]);db.deleted=[...dead];
+  const before=new Set(db.sites.flatMap(s=>s.log.map(l=>l.id)));
+  const fresh=[];let nSite=0,nItem=0;
+  for(const is0 of inc.sites){const sid=mapS(is0.id);if(dead.has(sid))continue;
+    let s=db.sites.find(x=>x.id===sid);
+    if(!s){s={id:sid,name:is0.name,created:is0.created,updated:is0.updated,items:[],log:[]};db.sites.push(s);nSite++}
+    else if((is0.updated||0)>(s.updated||0)){s.name=is0.name;s.updated=is0.updated}
+    for(const ii of is0.items){const iid=mapI(ii.id);if(dead.has(iid))continue;const it=s.items.find(x=>x.id===iid);
+      if(!it){s.items.push({...ii,id:iid});nItem++}
+      else if((ii.updated||0)>(it.updated||0)){it.name=ii.name;it.total=ii.total;it.unit=ii.unit;it.updated=ii.updated}}
+    // 2) Kayıtlar benzersiz kimlikle birleşir: aynı kayıt iki kez gelse de bir kez sayılır
+    const have=new Set(s.log.map(l=>l.id));
+    for(const l of is0.log)if(!have.has(l.id)){const nl={...l,itemId:mapI(l.itemId)};s.log.push(nl);have.add(l.id);if(!before.has(l.id))fresh.push({...nl,sn:s.name})}
     s.log.sort((a,b)=>a.t-b.t);
   }
   db.sites=db.sites.filter(s=>!dead.has(s.id));
   for(const s of db.sites){s.items=s.items.filter(i=>!dead.has(i.id));
-    // yapılan adet = tüm kayıtların toplamı (iki telefondaki girişler toplanır)
-    for(const it of s.items){const sum=s.log.filter(l=>l.itemId===it.id).reduce((a,l)=>a+(+l.delta||0),0);if(s.log.some(l=>l.itemId===it.id))it.done=Math.max(0,sum)}}
-  save();return{nSite,nLog};
+    // 3) Yapılan adet = herkesin kayıtlarının toplamı
+    for(const it of s.items){const ls=s.log.filter(l=>l.itemId===it.id);if(ls.length)it.done=Math.max(0,ls.reduce((a,l)=>a+(+l.delta||0),0));it.updated=Math.max(it.updated||0,...ls.map(l=>l.t))}}
+  const from=inc.sender||'İsimsiz';(db.syncs=db.syncs||{})[from]=Date.now();
+  save();return{nSite,nItem,fresh,from};
+}
+function mergeReport(m){
+  const by={};for(const l of m.fresh){const k=l.by||'İsimsiz';(by[k]=by[k]||{n:0,q:0,rows:[]});by[k].n++;by[k].q+=l.delta;by[k].rows.push(l)}
+  const ppl=Object.keys(by);
+  let h=`<h3>✓ Eşitleme tamam</h3><div class="mut">Gönderen: <b style="color:var(--tx)">${esc(m.from)}</b> · ${fmt(Date.now())}</div>`;
+  if(!m.fresh.length&&!m.nSite&&!m.nItem)h+=`<div class="help" style="margin:12px 0">Yeni kayıt yok. Bu dosyadaki her şey zaten sizde vardı (aynı kayıt iki kez sayılmaz).</div>`;
+  else{h+=`<div class="help" style="margin:12px 0">${m.fresh.length} yeni kayıt${m.nSite?`, ${m.nSite} yeni şantiye`:''}${m.nItem?`, ${m.nItem} yeni kalem`:''} eklendi.</div>`;
+    for(const p of ppl){const x=by[p];h+=`<div class="sec" style="padding:8px 2px 4px"><span>${esc(p)}</span><span>${x.n} kayıt · ${x.q>=0?'+':''}${x.q} adet</span></div><div class="log" style="margin:0">${x.rows.slice(-15).reverse().map(l=>logRow(l,l.sn)).join('')}</div>`}}
+  h+=`<button class="btn" id="mOk">Tamam</button><div class="mut" style="margin-top:10px;font-size:12px">İpucu: Herkesin aynı güncel veriyle devam etmesi için şimdi Paylaş > Gönder ile güncel dosyayı ekibe geri gönderin.</div>`;
+  openSheet(h,sh=>sh.querySelector('#mOk').onclick=closeSheet);
 }
 async function sendSync(){
-  const name=`santiye-esitle-${stamp()}.json`,body=JSON.stringify(db);
+  if(!ME()){toast('Önce adınızı yazın (kim girdi bilgisi için)');const i=document.getElementById('meIn');if(i)i.focus();return}
+  const name=`santiye-${norm(ME()).replace(/[^a-z0-9çğıöşü]+/g,'-')}-${stamp()}.json`,body=JSON.stringify({...db,sender:ME(),sentAt:Date.now()});
   try{const f=new File([body],name,{type:'application/json'});
     if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],title:'Şantiye verileri'});return}}
   catch(e){if(e.name==='AbortError')return}
@@ -382,14 +413,15 @@ document.addEventListener('click',e=>{
     case'export':download(`santiye-yedek-${stamp()}.json`,JSON.stringify(db,null,1),'application/json');toast('Yedek dosyası indirildi');break;
     case'import':$('#fileIn').dataset.mode='replace';$('#fileIn').click();break;
     case'syncSend':sendSync();break;
+    case'saveMe':{const v=$('#meIn').value.trim();try{localStorage.setItem(MEKEY,v)}catch(x){}toast(v?'Kaydedildi: '+v:'Ad silindi');break}
     case'syncRecv':$('#fileIn').dataset.mode='merge';$('#fileIn').click();break;
     case'csv':{let c='﻿Şantiye;Kalem;Birim;Toplam;Yapılan;Kalan;Son güncelleme\n';for(const s of db.sites)for(const i of s.items)c+=[s.name,i.name,i.unit||'adet',i.total,i.done,Math.max(i.total-i.done,0),i.updated?fmt(i.updated):''].map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(';')+'\n';download(`kalan-is-${stamp()}.csv`,c,'text/csv');break}
     case'wipe':if(confirm('Tüm şantiyeler ve kayıtlar silinsin mi? Geri alınamaz.')){db={sites:[],updated:Date.now()};save();view.site=null;render();toast('Tümü silindi')}break;
   }
 });
 $('#fileIn').onchange=e=>{const f=e.target.files[0];const tgt=e.target;if(!f)return;const r=new FileReader();r.onload=()=>{try{const d=JSON.parse(r.result);if(!Array.isArray(d.sites))throw 0;
-    if(tgt.dataset.mode==='merge'){const m=mergeData(d);view.site=null;view.tab='home';render();toast(`Eşleştirildi: ${m.nLog} yeni kayıt${m.nSite?', '+m.nSite+' yeni şantiye':''}`);return}
-    if(db.sites.length&&!confirm('Mevcut verilerin yerine yedek yüklensin mi?'))return;db=d;save();view.site=null;render();toast('Yedek yüklendi')}catch(x){toast('Dosya okunamadı')}};r.readAsText(f);e.target.value=''};
+    if(tgt.dataset.mode==='merge'){const m=mergeData(d);view.site=null;view.tab='home';render();mergeReport(m);return}
+    if(db.sites.length&&!confirm('Mevcut verilerin yerine yedek yüklensin mi?'))return;delete d.sender;delete d.sentAt;db=d;fixIds(db);save();view.site=null;render();toast('Yedek yüklendi')}catch(x){toast('Dosya okunamadı')}};r.readAsText(f);e.target.value=''};
 window.addEventListener('storage',e=>{if(e.key===KEY){db=load();render()}});
 render();
 if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
