@@ -29,7 +29,7 @@ function docsOf(db){const m=new Map();
   db.sites.forEach((s,i)=>{
     {const d={name:s.name||'',order:i,photo:s.photo||'',photoAt:s.photoAt||0,created:s.created||0};if((s.zones||[]).length)d.zones=s.zones.map(z=>({id:z.id,name:z.name||''}));m.set('sites/'+s.id,d)}
     s.items.forEach((it,j)=>{const d={siteId:s.id,name:it.name||'',total:+it.total||0,unit:it.unit||'adet',created:it.created||0,order:j};if(it.zone)d.zone=it.zone;m.set('items/'+it.id,d)});
-    for(const l of s.log){const d={siteId:s.id,itemId:l.itemId||'',itemName:l.itemName||'',delta:+l.delta||0,note:l.note||'',by:l.by||'',t:l.t||0};if(l.targetId){d.targetId=l.targetId;d.pending=!!l.pending;d.uid=l.uid||'';d.approvedBy=l.approvedBy||'';d.approvedAt=l.approvedAt||0}m.set('logs/'+l.id,d)}
+    for(const l of s.log){const d={siteId:s.id,itemId:l.itemId||'',itemName:l.itemName||'',delta:+l.delta||0,note:l.note||'',by:l.by||'',t:l.t||0};if(l.targetId||'pending' in l){if(l.targetId)d.targetId=l.targetId;d.pending=!!l.pending;d.uid=l.uid||'';d.approvedBy=l.approvedBy||'';d.approvedAt=l.approvedAt||0}m.set('logs/'+l.id,d)}
     for(const f of s.files||[])m.set('files/'+f.id,{siteId:s.id,folder:f.folder||'Genel',type:f.type||'note',title:f.title||'',text:f.text||'',photo:f.photo||'',by:f.by||'',t:f.t||0,updated:f.updated||0});
     for(const x of s.issues||[])m.set('issues/'+x.id,{siteId:s.id,type:x.type||'issue',text:x.text||'',loc:x.loc||'',itemId:x.itemId||'',photo:x.photo||'',status:x.status||'open',by:x.by||'',t:x.t||0,doneAt:x.doneAt||0,doneBy:x.doneBy||'',updated:x.updated||0});
   });

@@ -25,7 +25,7 @@ service cloud.firestore {
       match /{col}/{id} {
         allow read: if isMember(g);
         allow create: if isMember(g) && col in ['sites', 'items', 'logs', 'issues', 'files', 'vault', 'ips', 'targets']
-          && (col != 'logs' || isAdmin(g) || !('targetId' in request.resource.data) || request.resource.data.pending == true);
+          && (col != 'logs' || isAdmin(g) || request.resource.data.get('pending', false) == true || request.resource.data.delta == 0);
         allow update: if isMember(g) && col in ['sites', 'items', 'logs', 'issues', 'files', 'vault', 'ips', 'targets']
           && (col != 'vault' || id != 'meta' || isAdmin(g))
           && (col != 'logs' || isAdmin(g));

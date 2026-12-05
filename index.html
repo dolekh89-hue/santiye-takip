@@ -291,7 +291,7 @@ function renderHome(){
 }
 
 function itemRow(i,s,showZone){const p=i.total?Math.round(Math.min(i.done,i.total)/i.total*100):0,left=Math.max(i.total-i.done,0);
-  return `<div class="it" data-act="item" data-id="${i.id}"><div class="h"><span>${icon(i.name)} ${esc(i.name)}${showZone&&i.zone?` <span class="who">${esc(zoneName(s,i.zone))}</span>`:''}</span><span style="color:${colorFor(p)}">%${p}</span></div><div class="k"><span>Toplam <b>${fmtN(i.total)} ${esc(uLabel(unitOf(i)))}</b></span><span>Yapılan <b>${fmtN(i.done)}</b></span><span>Kalan <b style="color:var(--warn)">${fmtN(left)}</b></span></div><div class="bar"><span style="width:${p}%;background:${colorFor(p)}"></span></div><div class="foot"><span class="mut" style="font-size:11px">${i.updated?'Güncellendi: '+fmtShort(i.updated):''}</span>${left>0?(unitOf(i)==='adet'?`<button class="plus" data-act="plus1" data-id="${i.id}">+1</button>`:`<button class="plus" data-act="item" data-id="${i.id}">＋ ${esc(unitOf(i))}</button>`):'<span class="pos" style="font-size:12px">✓ Bitti</span>'}</div></div>`}
+  return `<div class="it" data-act="item" data-id="${i.id}"><div class="h"><span>${icon(i.name)} ${esc(i.name)}${showZone&&i.zone?` <span class="who">${esc(zoneName(s,i.zone))}</span>`:''}</span><span style="color:${colorFor(p)}">%${p}</span></div><div class="k"><span>Toplam <b>${fmtN(i.total)} ${esc(uLabel(unitOf(i)))}</b></span><span>Yapılan <b>${fmtN(i.done)}</b></span><span>Kalan <b style="color:var(--warn)">${fmtN(left)}</b></span></div><div class="bar"><span style="width:${p}%;background:${colorFor(p)}"></span></div><div class="foot"><span class="mut" style="font-size:11px">${(()=>{const pn=pendOf(s,i);return pn?`<span style="color:var(--warn)">⏳ ${pn>0?'+':''}${fmtN(pn)} onay bekliyor</span><br>`:''})()}${i.updated?'Güncellendi: '+fmtShort(i.updated):''}</span>${left>0?(unitOf(i)==='adet'?`<button class="plus" data-act="plus1" data-id="${i.id}">+1</button>`:`<button class="plus" data-act="item" data-id="${i.id}">＋ ${esc(unitOf(i))}</button>`):'<span class="pos" style="font-size:12px">✓ Bitti</span>'}</div></div>`}
 function renderSite(s){
   const zs=s.zones||[];if(view.zone!=='all'&&view.zone!==''&&!zs.some(z=>z.id===view.zone))view.zone='all';
   const zItems=view.zone==='all'?s.items:s.items.filter(i=>(i.zone||'')===view.zone);
@@ -614,9 +614,9 @@ function renderGoals(){
   let h=`<div class="top"><h1><span>Hedefler</span></h1><button class="ibtn" data-act="goalAdd" aria-label="Hedef ekle">＋</button></div>`+statusChip();
   // admin onayı
   const pl=pendingLogs();
-  if(isAdmin()&&pl.length){const by=new Map();for(const{s,l}of pl){const k=l.targetId+'|'+(l.by||'');if(!by.has(k))by.set(k,{s,l,ids:[],n:0});const o=by.get(k);o.ids.push(l.id);o.n+=+l.delta||0}
+  if(isAdmin()&&pl.length){const by=new Map();for(const{s,l}of pl){const k=(l.targetId||l.itemId)+'|'+(l.by||'');if(!by.has(k))by.set(k,{s,l,ids:[],n:0});const o=by.get(k);o.ids.push(l.id);o.n+=+l.delta||0}
     h+=`<div class="help" style="border:1px solid var(--warn)"><div style="display:flex;justify-content:space-between;align-items:center"><b>⏳ Onay bekleyen işler (${pl.length})</b><button data-act="gApproveAll" style="color:var(--ok);font-weight:700;font-size:13px">✓ Tümünü onayla</button></div>`;
-    for(const o of by.values()){const t=(db.targets||[]).find(x=>x.id===o.l.targetId);h+=`<div class="pend"><span><b>${esc(o.l.by||'?')}</b>: ${esc(o.l.itemName)} <b style="color:var(--ok)">+${fmtN(o.n)}</b><br><span class="mut" style="font-size:12px">${esc(o.s.name)}${t&&t.zone?' · '+esc(zoneName(o.s,t.zone)):''}</span></span><span style="display:flex;gap:6px"><button data-act="gReject" data-ids="${o.ids.join(',')}" style="color:var(--bad)">✕</button><button data-act="gApprove" data-ids="${o.ids.join(',')}" style="color:var(--ok)">✓ Onayla</button></span></div>`}
+    for(const o of by.values()){const t=(db.targets||[]).find(x=>x.id===o.l.targetId);h+=`<div class="pend"><span><b>${esc(o.l.by||'?')}</b>: ${esc(o.l.itemName)} <b style="color:${o.n<0?'var(--bad)':'var(--ok)'}">${o.n>0?'+':''}${fmtN(o.n)}</b><br><span class="mut" style="font-size:12px">${esc(o.s.name)}${(()=>{const it=o.s.items.find(i=>i.id===o.l.itemId);const z=t?t.zone:(it&&it.zone);return z?' · '+esc(zoneName(o.s,z)):''})()}${t?' · 🎯 hedef':''}</span></span><span style="display:flex;gap:6px"><button data-act="gReject" data-ids="${o.ids.join(',')}" style="color:var(--bad)">✕</button><button data-act="gApprove" data-ids="${o.ids.join(',')}" style="color:var(--ok)">✓ Onayla</button></span></div>`}
     h+=`<div class="mut" style="font-size:12px;margin-top:6px">Onaylanınca şantiyenin toplam kalanından düşer.</div></div>`}
   else if(!isAdmin()&&pl.length)h+=`<div class="mut" style="padding:0 18px 6px;font-size:12px">⏳ ${pl.length} giriş admin onayı bekliyor. Onaylanınca şantiye toplamından düşer.</div>`;
   h+=`<div class="seg" style="align-items:center"><button data-act="gDay" data-d="-1" style="flex:0 0 52px">‹</button><button data-act="gDay" data-d="today" class="on">${esc(dayLabel(day))}</button><button data-act="gDay" data-d="1" style="flex:0 0 52px">›</button></div>`;
@@ -630,7 +630,7 @@ function renderGoals(){
   if(!list.length)h+=`<div class="empty">${esc(dayLabel(day))} için hedef yok.<br>Örn: 2. Kat – 10 kamera, 6 access point<br><br><button class="btn" data-act="goalAdd">🎯 Hedef belirle</button></div>`;
   else h+=grp(list);
   if(day===today){const old=all.filter(t=>t.day<today&&flt(t)&&tgtInfo(t).done<(+t.goal||0));if(old.length)h+=`<div class="sec"><span>Önceki günlerden kalan hedefler</span></div>`+grp(old)}
-  h+=`<div class="mut" style="padding:10px 18px;font-size:12px">${isAdmin()?'Sizin +1 girişleriniz doğrudan onaylanır.':'+1 girişleriniz admin onayından sonra şantiye toplamından düşer.'}</div>`;
+  h+=`<div class="mut" style="padding:10px 18px;font-size:12px">${isAdmin()?'Sizin girişleriniz doğrudan onaylanır. Kullanıcıların şantiye sayfasındaki girişleri de burada onay bekler.':'Girişleriniz (hedef ve şantiye sayfası) admin onayından sonra şantiye toplamından düşer.'}</div>`;
   return h;
 }
 function goalForm(pre){pre=pre||{};if(!db.sites.length)return toast('Önce şantiye ekleyin');
@@ -664,7 +664,7 @@ function goalTick(t,d){if(!t)return;const x=tgtInfo(t);if(!x.s||!x.it)return;con
   else{const me=window.CLOUD&&CLOUD.uid;const cand=x.ls.filter(l=>isAdmin()||(l.pending&&(l.uid?l.uid===me:l.by===ME())));const l=cand.sort((a,b)=>b.t-a.t)[0];if(!l)return toast('Geri alınacak giriş yok');
     if(!l.pending){it.done=Math.max(0,num(it.done-(+l.delta||0)));it.updated=Date.now()}tomb(l.id);s.log=s.log.filter(z=>z!==l);save();render(true);toast('1 giriş geri alındı')}}
 function approveLogs(ids,ok){if(!isAdmin())return toast('Sadece admin onaylar');const set=new Set(ids);let n=0;
-  for(const s of db.sites){for(const l of s.log)if(set.has(l.id)&&l.pending){if(ok){l.pending=false;l.approvedBy=ME();l.approvedAt=Date.now();const it=s.items.find(i=>i.id===l.itemId);if(it){it.done=num(it.done+(+l.delta||0));it.updated=Date.now()}}n++}
+  for(const s of db.sites){for(const l of s.log)if(set.has(l.id)&&l.pending){if(ok){l.pending=false;l.approvedBy=ME();l.approvedAt=Date.now();const it=s.items.find(i=>i.id===l.itemId);if(it){it.done=Math.max(0,num(it.done+(+l.delta||0)));it.updated=Date.now()}}n++}
     if(!ok){for(const l of s.log)if(set.has(l.id)&&l.pending)tomb(l.id);s.log=s.log.filter(l=>!(set.has(l.id)&&l.pending))}}
   save();render(true);toast(ok?`${n} giriş onaylandı, şantiye toplamından düştü`:`${n} giriş reddedildi`)}
 function goalOpen(t){if(!t)return;const x=tgtInfo(t);if(!x.s||!x.it)return;
@@ -776,8 +776,8 @@ function itemForm(s,it){
     n.addEventListener('change',()=>{if(!it&&isLen(n.value))setU('m')});
     sh.querySelector('#fOk').onclick=()=>{const name=n.value.trim(),total=num(sh.querySelector('#fTotal').value),done=num(sh.querySelector('#fDone').value);
       if(!name)return toast('Kalem adı yazın');if(total<=0)return toast('Toplam miktarı girin');
-      if(it){if(done!==it.done)s.log.push({id:uid(),by:ME(),t:Date.now(),itemId:it.id,itemName:name,delta:num(done-it.done),note:'düzeltme'});Object.assign(it,{name,total,done:Math.max(0,done),unit,zone,updated:Date.now()})}
-      else{const ni={id:uid(),name,total,done:Math.max(0,done),unit,zone,created:Date.now(),updated:Date.now()};s.items.push(ni);if(done)s.log.push({id:uid(),by:ME(),t:Date.now(),itemId:ni.id,itemName:name,delta:done,note:'başlangıç'})}
+      if(it){const adm=isAdmin();if(done!==it.done)s.log.push(adm?{id:uid(),by:ME(),t:Date.now(),itemId:it.id,itemName:name,delta:num(done-it.done),note:'düzeltme'}:pLog({...it,name},num(done-it.done),'düzeltme'));Object.assign(it,{name,total,unit,zone,updated:Date.now()});if(adm)it.done=Math.max(0,done);else if(done!==it.done)toast('Yapılan miktar değişikliği admin onayı bekliyor ⏳')}
+      else{const adm=isAdmin();const ni={id:uid(),name,total,done:adm?Math.max(0,done):0,unit,zone,created:Date.now(),updated:Date.now()};s.items.push(ni);if(done)s.log.push(adm?{id:uid(),by:ME(),t:Date.now(),itemId:ni.id,itemName:name,delta:done,note:'başlangıç'}:pLog(ni,done,'başlangıç'))}
       save();closeSheet();render();toast(it?'Kaydedildi':'Kalem eklendi')};
     const d=sh.querySelector('#fDel');if(d)d.onclick=()=>{if(!confirm(`"${it.name}" silinsin mi?`))return;tomb(it.id);s.items=s.items.filter(x=>x!==it);save();closeSheet();render();toast('Silindi')};
   });
@@ -793,7 +793,11 @@ function progressForm(s,it){
     sh.querySelector('#fEdit').onclick=()=>{closeSheet();setTimeout(()=>itemForm(s,it),240)};
   });
 }
+const pLog=(it,delta,note)=>({id:uid(),by:ME(),t:Date.now(),itemId:it.id,itemName:it.name,delta,note:note||'',pending:true,uid:(window.CLOUD&&CLOUD.uid)||''});
+const pendOf=(s,it)=>s.log.filter(l=>l.pending&&l.itemId===it.id).reduce((a,l)=>a+(+l.delta||0),0);
 function addProgress(s,it,delta,note){
+  if(!isAdmin()){const eff=num(it.done+pendOf(s,it)),nd=Math.max(0,num(eff+delta)),real=num(nd-eff);if(!real){toast('Değişiklik yok');return false}
+    s.log.push(pLog(it,real,note));save();toast(`${it.name}: ${real>0?'+':''}${fmtN(real)} ${uLabel(unitOf(it))} · admin onayı bekliyor ⏳`);return true}
   const before=it.done;it.done=Math.max(0,num(it.done+delta));const real=num(it.done-before);if(!real){toast('Değişiklik yok');return false}
   it.updated=Date.now();s.log.push({id:uid(),by:ME(),t:Date.now(),itemId:it.id,itemName:it.name,delta:real,note:note||''});save();
   const left=Math.max(it.total-it.done,0);
