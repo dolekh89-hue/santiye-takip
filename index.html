@@ -92,6 +92,35 @@ input:focus,textarea:focus{border-color:var(--warn)}
 .move button{background:var(--card2);border-radius:10px;width:34px;height:34px}
 .help{margin:8px 16px;background:var(--card);border-radius:14px;padding:14px;line-height:1.55;font-size:14px}
 .help b{color:var(--warn)}
+
+:root[data-theme=light]{--bg:#f2f3f7;--card:#ffffff;--card2:#eceef3;--line:#dfe3ea;--tx:#151a24;--mut:#667085;--ok:#12a36b;--bad:#e5484d}
+:root[data-theme=light] .sheet{background:#fff}
+:root[data-theme=light] .toast{background:#151a24;color:#fff}
+:root[data-theme=light] .ring:after{background:var(--card)}
+.cover{display:block;width:calc(100% + 28px);margin:-13px -14px 10px;height:130px;object-fit:cover;border-radius:14px 14px 0 0}
+.thumb{width:64px;height:64px;border-radius:12px;object-fit:cover;flex:none;background:var(--card2);display:grid;place-items:center;font-size:26px}
+.it.row2{display:flex;gap:12px;align-items:center}.it.row2>.body{flex:1;min-width:0}
+.badge{display:inline-block;font-size:11px;font-weight:700;padding:2px 7px;border-radius:8px;background:rgba(255,93,93,.15);color:var(--bad);margin-left:6px;vertical-align:middle}
+.banner{margin:4px 16px 0;border-radius:16px;overflow:hidden;position:relative;height:150px;background:var(--card2)}
+.banner img{width:100%;height:100%;object-fit:cover;display:block}
+.banner button{position:absolute;right:10px;bottom:10px;background:rgba(0,0,0,.55);color:#fff;border-radius:12px;padding:7px 11px;font-size:13px}
+.seg{display:flex;margin:10px 16px 2px;background:var(--card);border-radius:14px;padding:4px}
+.seg button{flex:1;padding:10px 0;border-radius:10px;font-size:14px;color:var(--mut);font-weight:600}
+.seg .on{background:var(--card2);color:var(--warn)}
+.iss{margin:8px 16px;background:var(--card);border-radius:14px;padding:12px 14px;display:flex;gap:12px;border-left:4px solid var(--bad)}
+.iss.done{border-left-color:var(--ok);opacity:.75}.iss.rem{border-left-color:#5aa9ff}
+.iss .b{flex:1;min-width:0}.iss .t{font-size:15px;line-height:1.4}.iss.done .t{text-decoration:line-through}
+.iss .m{font-size:12px;color:var(--mut);margin-top:6px;display:flex;gap:8px;flex-wrap:wrap}
+.iss img{width:58px;height:58px;border-radius:10px;object-fit:cover;flex:none}
+.iss .ok{align-self:center;background:var(--card2);border-radius:10px;padding:8px 10px;font-size:13px;color:var(--ok);font-weight:700;flex:none}
+.pv{margin-top:8px;border-radius:14px;overflow:hidden;max-height:200px}.pv img{width:100%;display:block;max-height:200px;object-fit:cover}
+.sw{display:flex;gap:10px;flex-wrap:wrap;margin-top:8px}
+.sw button{width:40px;height:40px;border-radius:50%;border:3px solid transparent}
+.sw button.on{border-color:var(--tx)}
+.opt{display:flex;gap:8px;margin-top:8px}.opt button{flex:1;background:var(--card2);border-radius:12px;padding:10px 0;font-size:13px;color:var(--mut)}
+.opt .on{background:var(--warn);color:#111;font-weight:700}
+textarea{min-height:90px;resize:vertical;line-height:1.4}
+select{appearance:none;-webkit-appearance:none}
 </style>
 </head>
 <body>
@@ -101,7 +130,7 @@ input:focus,textarea:focus{border-color:var(--warn)}
   <div class="tabs">
     <button data-tab="home" class="on"><i>▦</i>Şantiyeler</button>
     <button data-tab="report"><i>📊</i>Rapor</button>
-    <button data-tab="share"><i>⇪</i>Paylaş</button>
+    <button data-tab="share"><i>⚙︎</i>Ayarlar</button>
   </div>
 </div>
 <div class="sheetbg" id="sheetbg"></div>
@@ -121,15 +150,26 @@ const SUGG=['Kamera montajı','Switch montajı','Access Point','Kablo çekimi','
 const ICONS=[['kamera','📷'],['switch','🔀'],['access','📶'],['ap','📶'],['kablo','🧵'],['fiber','💡'],['nvr','💾'],['rack','🗄️'],['kabin','🗄️'],['priz','🔌'],['data','🔌']];
 const icon=n=>{const l=lower(n);for(const[k,v]of ICONS){if(l.split(/\s+/).some(w=>w.startsWith(k)))return v}return '🔧'};
 
-let db=load();
+let db=load();let installEvt=null;
+window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();installEvt=e;if(view.tab==='share')render()});
 let view={tab:'home',site:null,filter:'all'};
 
 function load(){try{const d=JSON.parse(localStorage.getItem(KEY));if(d&&Array.isArray(d.sites)){fixIds(d);return d}}catch(e){}return{sites:[],updated:null}}
-function fixIds(d){d.deleted=d.deleted||[];for(const s of d.sites){s.log=s.log||[];s.items=s.items||[];for(const l of s.log)if(!l.id)l.id=uid()}}
-const MEKEY='santiye-ben';
+function fixIds(d){d.deleted=d.deleted||[];for(const s of d.sites){s.log=s.log||[];s.items=s.items||[];s.issues=s.issues||[];for(const l of s.log)if(!l.id)l.id=uid()}}
+const MEKEY='santiye-ben',SETKEY='santiye-ayar';
+let SET=(()=>{try{return Object.assign({accent:'#ffb020',theme:'dark',layout:'foto'},JSON.parse(localStorage.getItem(SETKEY)||'{}'))}catch(e){return{accent:'#ffb020',theme:'dark',layout:'foto'}}})();
+const ACCENTS=['#ffb020','#3ddc97','#4da3ff','#ff6b6b','#b18cff','#ff8a3d'];
+function applySet(){const r=document.documentElement;r.dataset.theme=SET.theme;r.style.setProperty('--warn',SET.accent);document.querySelector('meta[name=theme-color]').content=SET.theme==='light'?'#f2f3f7':'#0f1420'}
+function saveSet(){try{localStorage.setItem(SETKEY,JSON.stringify(SET))}catch(e){}applySet();render()}
+function pickPhoto(max,cb){const i=document.createElement('input');i.type='file';i.accept='image/*';i.style.display='none';document.body.appendChild(i);
+  i.onchange=()=>{const f=i.files[0];i.remove();if(!f)return;const u=URL.createObjectURL(f),im=new Image();
+    im.onload=()=>{const k=Math.min(1,max/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);c.getContext('2d').drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);cb(c.toDataURL('image/jpeg',0.62))};
+    im.onerror=()=>{URL.revokeObjectURL(u);toast('Fotoğraf açılamadı')};im.src=u};
+  i.click()}
+const openIss=s=>(s.issues||[]).filter(x=>x.status!=='done');
 function ME(){try{return localStorage.getItem(MEKEY)||''}catch(e){return ''}}
 function tomb(id){(db.deleted=db.deleted||[]).push(id)}
-function save(){db.updated=Date.now();localStorage.setItem(KEY,JSON.stringify(db))}
+function save(){db.updated=Date.now();try{localStorage.setItem(KEY,JSON.stringify(db))}catch(e){toast('Telefon hafızası doldu! Bazı fotoğrafları kaldırın veya Yedek alın.')}}
 const site=id=>db.sites.find(s=>s.id===id);
 function stats(items){let total=0,done=0;for(const i of items){total+=+i.total||0;done+=Math.min(+i.done||0,+i.total||0)}const left=total-done;return{total,done,left,leftPct:total?Math.round(left/total*100):0,donePct:total?Math.round(done/total*100):0}}
 const allItems=()=>db.sites.flatMap(s=>s.items);
@@ -154,20 +194,27 @@ function ring(donePct,label){return `<div class="ring" style="background:conic-g
 function renderHome(){
   const st=stats(allItems()),lt=lastLog();
   let h=`<div class="top"><h1><span>Şantiyeler</span></h1><button class="ibtn" data-act="addSite" aria-label="Şantiye ekle">＋</button></div>`;
-  h+=`<div class="big"><div class="row"><div><small>Tüm şantiyeler · kalan iş</small><div class="n">%${st.leftPct}</div><small>${st.done} / ${st.total} adet tamamlandı · ${st.left} kalan</small></div>${ring(st.donePct,'%'+st.donePct)}</div>`;
+  h+=`<div class="big"><div class="row"><div><small>Tüm şantiyeler · kalan iş</small><div class="n">%${st.leftPct}</div><small>${st.done} / ${st.total} adet tamamlandı · ${st.left} kalan</small>${(()=>{const n=db.sites.reduce((a,x)=>a+openIss(x).length,0);return n?`<div style="margin-top:6px"><span class="badge" style="margin:0">⚠ ${n} açık sorun / anımsatıcı</span></div>`:''})()}</div>${ring(st.donePct,'%'+st.donePct)}</div>`;
   if(db.sites.length){h+=`<div class="bars">${db.sites.map(s=>{const x=stats(s.items);return `<div><span class="v">%${x.leftPct}</span><s style="height:${Math.max(x.leftPct,2)}%;background:${colorFor(x.donePct)}"></s><span class="lab">${esc(s.name)}</span></div>`}).join('')}</div><div class="mut" style="margin-top:6px;font-size:11px">Sütunlar: şantiye bazında kalan iş yüzdesi</div>`}
   h+=`<div class="mut" style="margin-top:8px;font-size:12px">${lt?'Son kayıt: '+fmt(lt):'Henüz kayıt yok'}</div></div>`;
   if(!db.sites.length)return h+`<div class="empty">Henüz şantiye yok.<br>Sağ üstteki <b>＋</b> ile ilk şantiyenizi ekleyin.<br><br><button class="btn" data-act="addSite">＋ Şantiye ekle</button><button class="btn sec2" data-act="demo">Örnek verilerle dene</button></div>`;
   h+=`<div class="sec"><span>Bölümler (${db.sites.length})</span><button data-act="reorder" style="color:var(--warn);font-size:13px">${view.reorder?'Bitti':'Sırala'}</button></div>`;
   db.sites.forEach((s,i)=>{const x=stats(s.items);
     if(view.reorder){h+=`<div class="it"><div class="h"><span>${esc(s.name)}</span><span class="move"><button data-act="mv" data-id="${s.id}" data-d="-1" ${i?'':'disabled style="opacity:.3"'}>↑</button><button data-act="mv" data-id="${s.id}" data-d="1" ${i<db.sites.length-1?'':'disabled style="opacity:.3"'}>↓</button></span></div></div>`;return}
-    h+=`<button class="it" data-act="open" data-id="${s.id}"><div class="h"><span>🏗️ ${esc(s.name)}</span><span style="color:${colorFor(x.donePct)}">%${x.leftPct} kaldı</span></div><div class="k"><span>Kalem <b>${s.items.length}</b></span><span>Toplam <b>${x.total}</b></span><span>Yapılan <b>${x.done}</b></span><span>Kalan <b style="color:var(--warn)">${x.left}</b></span></div><div class="bar"><span style="width:${x.donePct}%;background:${colorFor(x.donePct)}"></span></div></button>`});
+    const oi=openIss(s).length,badge=oi?`<span class="badge">⚠ ${oi}</span>`:'';
+    const body=`<div class="h"><span>${SET.layout==='kompakt'||(!s.photo&&SET.layout==='foto')?'🏗️ ':''}${esc(s.name)}${badge}</span><span style="color:${colorFor(x.donePct)}">%${x.leftPct} kaldı</span></div><div class="k"><span>Kalem <b>${s.items.length}</b></span><span>Yapılan <b>${x.done}/${x.total}</b></span><span>Kalan <b style="color:var(--warn)">${x.left}</b></span></div><div class="bar"><span style="width:${x.donePct}%;background:${colorFor(x.donePct)}"></span></div>`;
+    if(SET.layout==='liste')h+=`<button class="it row2" data-act="open" data-id="${s.id}">${s.photo?`<img class="thumb" src="${s.photo}" alt="">`:'<span class="thumb">🏗️</span>'}<div class="body">${body}</div></button>`;
+    else h+=`<button class="it" data-act="open" data-id="${s.id}">${SET.layout==='foto'&&s.photo?`<img class="cover" src="${s.photo}" alt="">`:''}${body}</button>`});
   return h;
 }
 
 function renderSite(s){
   const st=stats(s.items),lt=s.log.length?s.log[s.log.length-1].t:null;
-  let h=`<div class="top"><h1><button class="back" data-act="home">‹</button><span>${esc(s.name)}</span></h1><button class="ibtn" data-act="editSite" aria-label="Şantiye ayarları">⋯</button></div>`;
+  let h=`<div class="top"><h1><button class="back" data-act="home">‹</button><span>${esc(s.name)}</span></h1><span style="display:flex;gap:8px">${s.photo?'':'<button class="ibtn" data-act="sitePhoto" aria-label="Fotoğraf ekle">📷</button>'}<button class="ibtn" data-act="editSite" aria-label="Şantiye ayarları">⋯</button></span></div>`;
+  if(s.photo)h+=`<div class="banner"><img src="${s.photo}" alt=""><button data-act="sitePhoto">📷 Değiştir</button></div>`;
+  const ic=openIss(s).length;
+  h+=`<div class="seg"><button data-act="sub" data-v="items" class="${view.sub!=='issues'?'on':''}">İşler</button><button data-act="sub" data-v="issues" class="${view.sub==='issues'?'on':''}">Sorunlar / Notlar${ic?` <span class="badge">${ic}</span>`:''}</button></div>`;
+  if(view.sub==='issues')return h+renderIssues(s);
   h+=`<div class="big"><div class="row"><div><small>Kalan iş</small><div class="n">%${st.leftPct}</div><small>${st.done} / ${st.total} adet tamamlandı</small></div><span class="chip">${lt?fmtShort(lt):'kayıt yok'}</span></div>`;
   if(s.items.length)h+=`<div class="bars">${s.items.map(i=>{const p=i.total?Math.round(Math.min(i.done,i.total)/i.total*100):0;return `<div><span class="v">%${p}</span><s style="height:${Math.max(p,2)}%;background:${colorFor(p)}"></s><span class="lab">${esc(shortName(i.name))}</span></div>`}).join('')}</div><div class="mut" style="margin-top:6px;font-size:11px">Sütunlar: kalem bazında tamamlanma yüzdesi</div>`;
   h+=`</div>`;
@@ -186,6 +233,17 @@ function renderSite(s){
   if(s.log.length){h+=`<div class="sec"><span>Son işlemler</span></div><div class="log">${s.log.slice(-8).reverse().map(l=>logRow(l)).join('')}</div>`}
   return h;
 }
+function issRow(x,s,withSite){const it=x.itemId&&s.items.find(i=>i.id===x.itemId);
+  return `<div class="iss ${x.status==='done'?'done':x.type==='rem'?'rem':''}" data-act="issue" data-id="${x.id}" data-sid="${s.id}">${x.photo?`<img src="${x.photo}" alt="">`:''}<div class="b"><div class="t">${x.type==='rem'?'🔔 ':'⚠️ '}${esc(x.text)}</div><div class="m">${withSite?`<span>🏗️ ${esc(s.name)}</span>`:''}${x.loc?`<span>📍 ${esc(x.loc)}</span>`:''}${it?`<span>${icon(it.name)} ${esc(it.name)}</span>`:''}${x.by?`<span class="who">${esc(x.by)}</span>`:''}<span>${fmtShort(x.t)}</span>${x.status==='done'&&x.doneAt?`<span class="pos">✓ ${fmtShort(x.doneAt)}</span>`:''}</div></div>${x.status!=='done'?`<button class="ok" data-act="issDone" data-id="${x.id}" data-sid="${s.id}">✓ Çözüldü</button>`:''}</div>`}
+function renderIssues(s){
+  const f=view.ifilter||'open',all=s.issues||[];
+  let list=all.filter(x=>f==='all'?true:f==='open'?x.status!=='done':x.status==='done').slice().sort((a,b)=>b.t-a.t);
+  let h=`<div class="chips"><button data-act="iflt" data-f="open" class="${f==='open'?'on':''}">Açık (${all.filter(x=>x.status!=='done').length})</button><button data-act="iflt" data-f="done" class="${f==='done'?'on':''}">Çözülen (${all.filter(x=>x.status==='done').length})</button><button data-act="iflt" data-f="all" class="${f==='all'?'on':''}">Tümü</button></div>`;
+  h+=`<div style="padding:4px 16px"><button class="btn" data-act="addIssue">＋ Sorun / anımsatıcı ekle</button></div>`;
+  if(!list.length)h+=`<div class="empty">${f==='open'?'Açık sorun yok 👍':'Kayıt yok'}<br><span style="font-size:13px">Örn: "Kat 2 oda 21 tava imalatı olmadığı için kamera takılamadı"<br>Mikrofonla: <i>"Sorun kat 2 oda 21 tava yok kamera takılamadı"</i></span></div>`;
+  for(const x of list)h+=issRow(x,s);
+  return h;
+}
 function logRow(l,siteName){return `<div><span>${siteName?`<span class="mut">${esc(siteName)} · </span>`:''}${esc(l.itemName)}${l.by?` <span class="who">${esc(l.by)}</span>`:''} <span class="${l.delta>=0?'pos':'neg'}">${l.delta>=0?'+':''}${l.delta}</span>${l.note?` <span class="mut">– ${esc(l.note)}</span>`:''}</span><span class="d">${fmtShort(l.t)}</span></div>`}
 function shortName(n){const w=String(n).trim().split(/\s+/);return w[0]&&w[0].length>2?w[0]:String(n)}
 
@@ -197,6 +255,8 @@ function renderReport(){
   h+=`<div style="padding:0 16px"><button class="btn" data-act="shareReport">⇪ Raporu paylaş (WhatsApp vb.)</button></div>`;
   for(const s of db.sites){const x=stats(s.items);
     h+=`<div class="rep"><div class="h" style="display:flex;justify-content:space-between;font-weight:700"><span>🏗️ ${esc(s.name)}</span><span style="color:${colorFor(x.donePct)}">%${x.leftPct} kaldı</span></div><table><tr><th>Kalem</th><th>Toplam</th><th>Yapılan</th><th>Kalan</th></tr>${s.items.map(i=>`<tr><td>${esc(i.name)}</td><td>${i.total}</td><td>${i.done}</td><td style="color:var(--warn);font-weight:700">${Math.max(i.total-i.done,0)}</td></tr>`).join('')}<tr><td><b>Toplam</b></td><td><b>${x.total}</b></td><td><b>${x.done}</b></td><td style="color:var(--warn)"><b>${x.left}</b></td></tr></table></div>`}
+  const iss=db.sites.flatMap(s=>openIss(s).map(x=>({x,s}))).sort((a,b)=>b.x.t-a.x.t);
+  if(iss.length)h+=`<div class="sec"><span>Açık sorunlar / anımsatıcılar (${iss.length})</span></div>${iss.map(o=>issRow(o.x,o.s,true)).join('')}`;
   const logs=db.sites.flatMap(s=>s.log.map(l=>({...l,sn:s.name}))).sort((a,b)=>b.t-a.t).slice(0,30);
   if(logs.length)h+=`<div class="sec"><span>İşlem geçmişi (tarih / saat)</span></div><div class="log">${logs.map(l=>logRow(l,l.sn)).join('')}</div>`;
   return h;
@@ -213,9 +273,12 @@ function syncList(){const e=Object.entries(db.syncs||{}).sort((a,b)=>b[1]-a[1]);
 function renderShare(){
   const url=location.href.split('#')[0];
   return `<div class="top"><h1><span>Paylaş ve Ayarlar</span></h1></div>
+  ${installEvt?'<div style="padding:0 16px 8px"><button class="btn sec2" data-act="install">📲 Uygulamayı yükle (Android)</button></div>':''}
   <div style="padding:0 16px"><button class="btn" data-act="shareApp">⇪ Uygulamayı arkadaşına gönder</button></div>
   <div class="help"><b>Adınız</b> (girdiğiniz her kayıtta görünür)<div class="inrow" style="margin-top:8px"><input id="meIn" placeholder="Örn: Ahmet" value="${esc(ME())}"><button class="ibtn" data-act="saveMe" style="background:var(--warn);color:#111">✓</button></div></div>
   <div class="help"><b>Arkadaşlarla eşleştir (ücretsiz, AirDrop):</b><br>1. <b>Gönder</b>'e basın, paylaşım menüsünde <b>AirDrop</b>'u seçip arkadaşınızın iPhone'una gönderin (WhatsApp da olur).<br>2. Arkadaşınız dosyayı <b>Dosyalar'a kaydeder</b>, uygulamada <b>Al ve birleştir</b>'e basıp dosyayı seçer.<br>3. İki taraftaki girişler toplanır, kimsenin verisi kaybolmaz. Sonra o da size geri gönderirse ikiniz de aynı olursunuz.<br><b>Ekip düzeni:</b> Herkes kendi işini girip dosyayı merkeze (size) gönderir. Siz hepsini sırayla birleştirirsiniz, aynı anda girilen işler toplanır, aynı kayıt iki kez gelse de bir kez sayılır. Sonra güncel dosyayı herkese geri gönderirsiniz.<div class="qrow"><button data-act="syncSend" style="color:var(--warn)">⇪ Gönder</button><button data-act="syncRecv" style="color:var(--ok)">⬇︎ Al ve birleştir</button></div>${syncList()}<div class="mut" style="margin-top:8px;font-size:12px">Aynı adla ayrı telefonlarda açılan şantiye ve kalemler otomatik olarak tek bölümde birleşir.</div></div>
+  <div class="help"><b>Görünüm</b><div class="mut" style="margin-top:6px;font-size:13px">Tema</div><div class="opt"><button data-act="set" data-k="theme" data-v="dark" class="${SET.theme==='dark'?'on':''}">🌙 Koyu</button><button data-act="set" data-k="theme" data-v="light" class="${SET.theme==='light'?'on':''}">☀️ Açık</button></div><div class="mut" style="margin-top:10px;font-size:13px">Vurgu rengi</div><div class="sw">${ACCENTS.map(c=>`<button data-act="set" data-k="accent" data-v="${c}" class="${SET.accent===c?'on':''}" style="background:${c}" aria-label="renk"></button>`).join('')}</div><div class="mut" style="margin-top:10px;font-size:13px">Şantiye listesi</div><div class="opt"><button data-act="set" data-k="layout" data-v="foto" class="${SET.layout==='foto'?'on':''}">🖼 Büyük foto</button><button data-act="set" data-k="layout" data-v="liste" class="${SET.layout==='liste'?'on':''}">▤ Küçük foto</button><button data-act="set" data-k="layout" data-v="kompakt" class="${SET.layout==='kompakt'?'on':''}">≡ Sade</button></div></div>
+  <div class="help"><b>Android'de kurulum:</b><br>Linki <b>Chrome</b>'da açın, sağ üstteki <b>⋮</b> menüsünden <b>Ana ekrana ekle</b> veya <b>Uygulamayı yükle</b>'ye basın.</div>
   <div class="help"><b>Ana ekrana ekleme (iPhone):</b><br>1. Bu sayfayı <b>Safari</b>'de açın.<br>2. Alttaki <b>Paylaş</b> (□↑) düğmesine basın.<br>3. <b>Ana Ekrana Ekle</b>'yi seçin. Uygulama gibi açılır.</div>
   <div class="help"><b>Mikrofonla yazma:</b><br>• Alttaki <b>🎤 Konuşarak gir</b>'e basıp örneğin <i>"Kamera 4 adet takıldı"</i> deyin. Kalem bulunur, yapılan adede eklenir.<br>• <i>"Switch 2 eksilt"</i> geri alır, <i>"Access point toplam 30"</i> toplamı değiştirir.<br>• Mikrofon düğmesi çalışmazsa açılan kutuda klavyedeki <b>🎤</b> simgesine basıp konuşabilirsiniz. Tüm yazı alanlarında klavye mikrofonu çalışır.</div>
   <div class="help"><b>Veriler:</b> Girdiğiniz bilgiler bu telefonda saklanır. Yedeklemek veya yeni telefona tamamen taşımak için (yükleme mevcut verinin yerine geçer):<div class="qrow"><button data-act="export">⬇︎ Yedek al</button><button data-act="import">⬆︎ Yedek yükle</button></div><div class="qrow"><button data-act="csv">📄 Excel (CSV)</button><button data-act="wipe" style="color:var(--bad)">Tümünü sil</button></div><div class="mut" style="margin-top:8px;font-size:12px">${db.updated?'Son değişiklik: '+fmt(db.updated):''}</div></div>
@@ -228,10 +291,29 @@ function closeSheet(){stopRec();$('#sheet').classList.remove('open');$('#sheetbg
 $('#sheetbg').onclick=closeSheet;
 
 function siteForm(s){
-  openSheet(`<h3>${s?'Şantiyeyi düzenle':'Yeni şantiye'}</h3><label>Şantiye adı</label><input id="fName" placeholder="Örn: Şantiye 1 – Merkez Ofis" value="${s?esc(s.name):'Şantiye '+(db.sites.length+1)}"><button class="btn" id="fOk">${s?'Kaydet':'Ekle'}</button>${s?'<button class="btn del" id="fDel">Şantiyeyi sil</button>':''}`,sh=>{
-    const n=sh.querySelector('#fName');setTimeout(()=>{n.focus();n.select()},250);
-    sh.querySelector('#fOk').onclick=()=>{const v=n.value.trim();if(!v)return toast('Ad yazın');if(s){s.name=v;s.updated=Date.now()}else{const ns={id:uid(),name:v,created:Date.now(),items:[],log:[]};db.sites.push(ns);view.site=ns.id;view.filter='all'}save();closeSheet();render();toast(s?'Kaydedildi':'Şantiye eklendi')};
+  openSheet(`<h3>${s?'Şantiyeyi düzenle':'Yeni şantiye'}</h3><label>Şantiye adı</label><input id="fName" placeholder="Örn: Şantiye 1 – Merkez Ofis" value="${s?esc(s.name):'Şantiye '+(db.sites.length+1)}"><label>Şantiye fotoğrafı</label><div class="pv" id="fPv">${s&&s.photo?`<img src="${s.photo}">`:''}</div><div class="qrow"><button id="fPh">📷 Fotoğraf çek / seç</button><button id="fPhX" style="color:var(--bad)">Kaldır</button></div><button class="btn" id="fOk">${s?'Kaydet':'Ekle'}</button>${s?'<button class="btn del" id="fDel">Şantiyeyi sil</button>':''}`,sh=>{
+    const n=sh.querySelector('#fName');let ph=s?s.photo||'':'';if(!s)setTimeout(()=>{n.focus();n.select()},250);
+    sh.querySelector('#fPh').onclick=()=>pickPhoto(900,d=>{ph=d;sh.querySelector('#fPv').innerHTML=`<img src="${d}">`});
+    sh.querySelector('#fPhX').onclick=()=>{ph='';sh.querySelector('#fPv').innerHTML=''};
+    sh.querySelector('#fOk').onclick=()=>{const v=n.value.trim();if(!v)return toast('Ad yazın');if(s){s.name=v;s.updated=Date.now();if((s.photo||'')!==ph){s.photo=ph;s.photoAt=Date.now()}}else{const ns={id:uid(),name:v,created:Date.now(),updated:Date.now(),photo:ph,photoAt:Date.now(),items:[],log:[],issues:[]};db.sites.push(ns);view.site=ns.id;view.filter='all';view.sub='items'}save();closeSheet();render();toast(s?'Kaydedildi':'Şantiye eklendi')};
     const d=sh.querySelector('#fDel');if(d)d.onclick=()=>{if(!confirm(`"${s.name}" ve içindeki tüm kalemler silinsin mi?`))return;tomb(s.id);db.sites=db.sites.filter(x=>x!==s);view.site=null;save();closeSheet();render();toast('Silindi')};
+  });
+}
+function issueForm(s,x,preset){
+  const SR=window.SpeechRecognition||window.webkitSpeechRecognition;x=x||null;const v=x||preset||{};
+  openSheet(`<h3>${x?'Kaydı düzenle':'Yeni sorun / anımsatıcı'}</h3><div class="opt" id="fType"><button data-v="issue" class="${v.type!=='rem'?'on':''}">⚠️ Sorun</button><button data-v="rem" class="${v.type==='rem'?'on':''}">🔔 Anımsatıcı</button></div><label>Açıklama</label><div style="position:relative"><textarea id="fTxt" placeholder="Örn: Tava imalatı olmadığı için kamera takılamadı">${esc(v.text||'')}</textarea>${SR?'<button class="ibtn" id="fMic" style="position:absolute;right:8px;bottom:10px;background:var(--warn);color:#111">🎤</button>':''}</div><div class="listen" id="fSt"></div><label>Konum</label><input id="fLoc" placeholder="Örn: Kat 2 – Oda 21" value="${esc(v.loc||'')}"><label>İlgili iş kalemi</label><select id="fItem"><option value="">—</option>${s.items.map(i=>`<option value="${i.id}" ${v.itemId===i.id?'selected':''}>${esc(i.name)}</option>`).join('')}</select><label>Fotoğraf</label><div class="pv" id="fPv">${v.photo?`<img src="${v.photo}">`:''}</div><div class="qrow"><button id="fPh">📷 Fotoğraf çek / seç</button><button id="fPhX" style="color:var(--bad)">Kaldır</button></div><button class="btn" id="fOk">Kaydet</button>${x?`<button class="btn sec2" id="fTog">${x.status==='done'?'↺ Tekrar aç':'✓ Çözüldü olarak işaretle'}</button><button class="btn del" id="fDel">Sil</button>`:''}`,sh=>{
+    let type=v.type||'issue',ph=v.photo||'';const t=sh.querySelector('#fTxt');if(!x&&!v.text)setTimeout(()=>t.focus(),250);
+    sh.querySelectorAll('#fType button').forEach(b=>b.onclick=()=>{type=b.dataset.v;sh.querySelectorAll('#fType button').forEach(z=>z.classList.toggle('on',z===b))});
+    sh.querySelector('#fPh').onclick=()=>pickPhoto(640,d=>{ph=d;sh.querySelector('#fPv').innerHTML=`<img src="${d}">`});
+    sh.querySelector('#fPhX').onclick=()=>{ph='';sh.querySelector('#fPv').innerHTML=''};
+    const mic=sh.querySelector('#fMic');if(mic)mic.onclick=()=>{stopRec();rec=new SR();rec.lang='tr-TR';rec.interimResults=true;const base=t.value?t.value+' ':'';const st=sh.querySelector('#fSt');
+      rec.onresult=e=>{let s2='';for(const q of e.results)s2+=q[0].transcript;t.value=base+s2};rec.onerror=()=>{st.textContent='Duyulamadı, klavyedeki 🎤 ile de konuşabilirsiniz';t.focus()};rec.onend=()=>{st.textContent='';rec=null};try{rec.start();st.textContent='Dinliyorum…'}catch(e){t.focus()}};
+    sh.querySelector('#fOk').onclick=()=>{const text=t.value.trim();if(!text)return toast('Açıklama yazın');s.issues=s.issues||[];
+      const d={type,text,loc:sh.querySelector('#fLoc').value.trim(),itemId:sh.querySelector('#fItem').value,photo:ph,updated:Date.now()};
+      if(x)Object.assign(x,d);else s.issues.push({id:uid(),t:Date.now(),by:ME(),status:'open',...d});
+      save();closeSheet();view.sub='issues';render();toast('Kaydedildi')};
+    if(x){sh.querySelector('#fTog').onclick=()=>{x.status=x.status==='done'?'open':'done';x.doneAt=x.status==='done'?Date.now():null;x.doneBy=ME();x.updated=Date.now();save();closeSheet();render()};
+      sh.querySelector('#fDel').onclick=()=>{if(!confirm('Bu kayıt silinsin mi?'))return;tomb(x.id);s.issues=s.issues.filter(z=>z!==x);save();closeSheet();render()}}
   });
 }
 function itemForm(s,it){
@@ -288,6 +370,10 @@ function runCommand(raw){
   // şantiye adı geçiyorsa onu seç
   for(const x of db.sites){const sn=norm(x.name);const num=sn.match(/\d+/);if(text.includes(sn)||(num&&new RegExp('şantiye\\s*'+num[0]+'\\b').test(text))){s=x;break}}
   if(!s){if(db.sites.length===1)s=db.sites[0];else return toast('Önce bir şantiye açın veya şantiye adını söyleyin')}
+  const im=raw.trim().match(/^(sorun|problem|not|anımsat\S*|hatırlat\S*)\s*[:,-]?\s*(.+)$/i);
+  if(im){const body=im[2].trim(),lm=body.match(/kat\s*\S+(\s*(oda|daire|blok|bölüm)\s*\S+)?/i);const it2=matchItem(norm(body),s.items);
+    view.site=s.id;view.tab='home';view.sub='issues';render();
+    issueForm(s,null,{type:/^(not|anımsat|hatırlat)/i.test(im[1])?'rem':'issue',text:body.charAt(0).toLocaleUpperCase('tr-TR')+body.slice(1),loc:lm?lm[0].replace(/\b\w/g,c=>c.toLocaleUpperCase('tr-TR')):'',itemId:it2?it2.id:''});return}
   const it=matchItem(text.replace(/şantiye\s*\d+/,''),s.items);
   const n=parseNum(text.replace(/şantiye\s*\d+/,''));
   if(!it)return toast(`"${raw}" – kalem bulunamadı (${s.name})`);
@@ -301,7 +387,7 @@ function stopRec(){if(rec){try{rec.abort()}catch(e){}rec=null}}
 function voiceSheet(){
   const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
   const s=view.site&&site(view.site);
-  openSheet(`<h3>🎤 Konuşarak gir</h3><div class="mut">${s?esc(s.name)+' için':'Şantiye adını da söyleyebilirsiniz'} · Örn: <i>"Kamera 4 adet takıldı"</i>, <i>"Switch 2 eksilt"</i></div><label>Söylediğiniz / yazdığınız</label><div class="inrow"><input id="vIn" placeholder="Kamera 4 adet takıldı" enterkeyhint="done"><button class="ibtn" id="vMic" style="background:var(--warn);color:#111">🎤</button></div><div class="listen" id="vSt">${SR?'Dinlemek için 🎤 düğmesine basın':'Kutuya dokunup klavyedeki 🎤 ile konuşun'}</div><button class="btn" id="vOk">Uygula</button>`,sh=>{
+  openSheet(`<h3>🎤 Konuşarak gir</h3><div class="mut">${s?esc(s.name)+' için':'Şantiye adını da söyleyebilirsiniz'} · Örn: <i>"Kamera 4 adet takıldı"</i>, <i>"Switch 2 eksilt"</i>, <i>"Sorun kat 2 oda 21 tava yok kamera takılamadı"</i></div><label>Söylediğiniz / yazdığınız</label><div class="inrow"><input id="vIn" placeholder="Kamera 4 adet takıldı" enterkeyhint="done"><button class="ibtn" id="vMic" style="background:var(--warn);color:#111">🎤</button></div><div class="listen" id="vSt">${SR?'Dinlemek için 🎤 düğmesine basın':'Kutuya dokunup klavyedeki 🎤 ile konuşun'}</div><button class="btn" id="vOk">Uygula</button>`,sh=>{
     const inp=sh.querySelector('#vIn'),st=sh.querySelector('#vSt');
     const go=()=>{const v=inp.value.trim();if(!v)return toast('Bir şey söyleyin veya yazın');closeSheet();runCommand(v)};
     sh.querySelector('#vOk').onclick=go;inp.onkeydown=e=>{if(e.key==='Enter')go()};
@@ -320,7 +406,7 @@ $('#micBtn').onclick=voiceSheet;
 /* ---------- report text / share ---------- */
 function reportText(){
   const st=stats(allItems());let t=`📊 KALAN İŞ RAPORU\n${fmt(Date.now())}\n\nGenel: %${st.leftPct} kaldı (${st.done}/${st.total} yapıldı, ${st.left} kalan)\n`;
-  for(const s of db.sites){const x=stats(s.items);t+=`\n🏗️ ${s.name} – %${x.leftPct} kaldı\n`;for(const i of s.items)t+=`  • ${i.name}: ${i.done}/${i.total} → kalan ${Math.max(i.total-i.done,0)}\n`}
+  for(const s of db.sites){const x=stats(s.items);t+=`\n🏗️ ${s.name} – %${x.leftPct} kaldı\n`;for(const i of s.items)t+=`  • ${i.name}: ${i.done}/${i.total} → kalan ${Math.max(i.total-i.done,0)}\n`;for(const x of openIss(s))t+=`  ${x.type==='rem'?'🔔':'⚠️'} ${x.loc?x.loc+': ':''}${x.text}\n`}
   return t;
 }
 async function shareText(title,text,url){
@@ -335,6 +421,7 @@ function demo(){
   const mk=(name,items)=>{const s={id:uid(),name,created:now,items:[],log:[]};for(const[n,t,dn]of items){const it={id:uid(),name:n,total:t,done:dn,unit:'adet',created:now,updated:now-Math.random()*3*d};s.items.push(it);let r=dn;let k=0;while(r>0){const v=Math.min(r,1+Math.floor(Math.random()*6));r-=v;s.log.push({id:uid(),t:now-(k++%6)*d-Math.random()*d*.5,itemId:it.id,itemName:n,delta:v,note:''})}}s.log.sort((a,b)=>a.t-b.t);return s};
   db.sites.push(mk('Şantiye 1 – Merkez Ofis',[['Kamera montajı',40,34],['Switch montajı',10,7],['Access Point',20,8],['NVR kurulumu',2,2]]));
   db.sites.push(mk('Şantiye 2 – Depo',[['Kamera montajı',24,10],['Kablo çekimi',30,12],['Switch montajı',4,1]]));
+  db.sites[0].issues=[{id:uid(),t:now-36e5,by:'Örnek',status:'open',type:'issue',text:'Tava imalatı olmadığı için kamera takılamadı',loc:'Kat 2 – Oda 21',itemId:db.sites[0].items[0].id,updated:now-36e5},{id:uid(),t:now-2*d,by:'Örnek',status:'open',type:'rem',text:'Switch kabini anahtarı yönetimden alınacak',loc:'Zemin kat',itemId:'',updated:now-2*d}];
   save();render();toast('Örnek veriler eklendi (Paylaş > Tümünü sil ile temizlenir)');
 }
 
@@ -352,11 +439,15 @@ function mergeData(inc){
   const mapI=id=>remapI[id]||id,mapS=id=>remapS[id]||id;
   const dead=new Set([...(db.deleted||[]),...inc.deleted.map(id=>remapI[id]||remapS[id]||id)]);db.deleted=[...dead];
   const before=new Set(db.sites.flatMap(s=>s.log.map(l=>l.id)));
-  const fresh=[];let nSite=0,nItem=0;
+  const fresh=[];let nSite=0,nItem=0,nIss=0;
   for(const is0 of inc.sites){const sid=mapS(is0.id);if(dead.has(sid))continue;
     let s=db.sites.find(x=>x.id===sid);
-    if(!s){s={id:sid,name:is0.name,created:is0.created,updated:is0.updated,items:[],log:[]};db.sites.push(s);nSite++}
-    else if((is0.updated||0)>(s.updated||0)){s.name=is0.name;s.updated=is0.updated}
+    if(!s){s={id:sid,name:is0.name,created:is0.created,updated:is0.updated,photo:is0.photo||'',photoAt:is0.photoAt||0,items:[],log:[],issues:[]};db.sites.push(s);nSite++}
+    else{if((is0.updated||0)>(s.updated||0)){s.name=is0.name;s.updated=is0.updated}
+      if((is0.photoAt||0)>(s.photoAt||0)){s.photo=is0.photo||'';s.photoAt=is0.photoAt}}
+    s.issues=s.issues||[];
+    for(const x of is0.issues||[]){if(dead.has(x.id))continue;const nx={...x,itemId:x.itemId?mapI(x.itemId):''};const cur=s.issues.find(z=>z.id===x.id);
+      if(!cur){s.issues.push(nx);nIss++}else if((x.updated||0)>(cur.updated||0)){Object.assign(cur,nx);nIss++}}
     for(const ii of is0.items){const iid=mapI(ii.id);if(dead.has(iid))continue;const it=s.items.find(x=>x.id===iid);
       if(!it){s.items.push({...ii,id:iid});nItem++}
       else if((ii.updated||0)>(it.updated||0)){it.name=ii.name;it.total=ii.total;it.unit=ii.unit;it.updated=ii.updated}}
@@ -366,18 +457,18 @@ function mergeData(inc){
     s.log.sort((a,b)=>a.t-b.t);
   }
   db.sites=db.sites.filter(s=>!dead.has(s.id));
-  for(const s of db.sites){s.items=s.items.filter(i=>!dead.has(i.id));
+  for(const s of db.sites){s.items=s.items.filter(i=>!dead.has(i.id));s.issues=(s.issues||[]).filter(x=>!dead.has(x.id));
     // 3) Yapılan adet = herkesin kayıtlarının toplamı
     for(const it of s.items){const ls=s.log.filter(l=>l.itemId===it.id);if(ls.length)it.done=Math.max(0,ls.reduce((a,l)=>a+(+l.delta||0),0));it.updated=Math.max(it.updated||0,...ls.map(l=>l.t))}}
   const from=inc.sender||'İsimsiz';(db.syncs=db.syncs||{})[from]=Date.now();
-  save();return{nSite,nItem,fresh,from};
+  save();return{nSite,nItem,nIss,fresh,from};
 }
 function mergeReport(m){
   const by={};for(const l of m.fresh){const k=l.by||'İsimsiz';(by[k]=by[k]||{n:0,q:0,rows:[]});by[k].n++;by[k].q+=l.delta;by[k].rows.push(l)}
   const ppl=Object.keys(by);
   let h=`<h3>✓ Eşitleme tamam</h3><div class="mut">Gönderen: <b style="color:var(--tx)">${esc(m.from)}</b> · ${fmt(Date.now())}</div>`;
-  if(!m.fresh.length&&!m.nSite&&!m.nItem)h+=`<div class="help" style="margin:12px 0">Yeni kayıt yok. Bu dosyadaki her şey zaten sizde vardı (aynı kayıt iki kez sayılmaz).</div>`;
-  else{h+=`<div class="help" style="margin:12px 0">${m.fresh.length} yeni kayıt${m.nSite?`, ${m.nSite} yeni şantiye`:''}${m.nItem?`, ${m.nItem} yeni kalem`:''} eklendi.</div>`;
+  if(!m.fresh.length&&!m.nSite&&!m.nItem&&!m.nIss)h+=`<div class="help" style="margin:12px 0">Yeni kayıt yok. Bu dosyadaki her şey zaten sizde vardı (aynı kayıt iki kez sayılmaz).</div>`;
+  else{h+=`<div class="help" style="margin:12px 0">${m.fresh.length} yeni kayıt${m.nSite?`, ${m.nSite} yeni şantiye`:''}${m.nItem?`, ${m.nItem} yeni kalem`:''}${m.nIss?`, ${m.nIss} sorun/not`:''} geldi.</div>`;
     for(const p of ppl){const x=by[p];h+=`<div class="sec" style="padding:8px 2px 4px"><span>${esc(p)}</span><span>${x.n} kayıt · ${x.q>=0?'+':''}${x.q} adet</span></div><div class="log" style="margin:0">${x.rows.slice(-15).reverse().map(l=>logRow(l,l.sn)).join('')}</div>`}}
   h+=`<button class="btn" id="mOk">Tamam</button><div class="mut" style="margin-top:10px;font-size:12px">İpucu: Herkesin aynı güncel veriyle devam etmesi için şimdi Paylaş > Gönder ile güncel dosyayı ekibe geri gönderin.</div>`;
   openSheet(h,sh=>sh.querySelector('#mOk').onclick=closeSheet);
@@ -399,7 +490,7 @@ document.addEventListener('click',e=>{
   switch(a){
     case'addSite':siteForm();break;
     case'editSite':siteForm(s);break;
-    case'open':view.site=el.dataset.id;view.filter='all';render();break;
+    case'open':view.site=el.dataset.id;view.filter='all';view.sub='items';render();break;
     case'home':view.site=null;render();break;
     case'reorder':view.reorder=!view.reorder;render();break;
     case'mv':{const i=db.sites.findIndex(x=>x.id===el.dataset.id),j=i+(+el.dataset.d);if(j<0||j>=db.sites.length)break;[db.sites[i],db.sites[j]]=[db.sites[j],db.sites[i]];save();render();break}
@@ -413,6 +504,14 @@ document.addEventListener('click',e=>{
     case'export':download(`santiye-yedek-${stamp()}.json`,JSON.stringify(db,null,1),'application/json');toast('Yedek dosyası indirildi');break;
     case'import':$('#fileIn').dataset.mode='replace';$('#fileIn').click();break;
     case'syncSend':sendSync();break;
+    case'set':SET[el.dataset.k]=el.dataset.v;saveSet();break;
+    case'install':if(installEvt){installEvt.prompt();installEvt.userChoice.finally(()=>{installEvt=null;render()})}break;
+    case'sub':view.sub=el.dataset.v;render();break;
+    case'iflt':view.ifilter=el.dataset.f;render();break;
+    case'addIssue':issueForm(s);break;
+    case'issue':{const ss=site(el.dataset.sid),x=ss.issues.find(z=>z.id===el.dataset.id);issueForm(ss,x);break}
+    case'issDone':{e.stopPropagation();const ss=site(el.dataset.sid),x=ss.issues.find(z=>z.id===el.dataset.id);x.status='done';x.doneAt=Date.now();x.doneBy=ME();x.updated=Date.now();save();render();toast('Çözüldü olarak işaretlendi');break}
+    case'sitePhoto':pickPhoto(900,d=>{s.photo=d;s.photoAt=Date.now();save();render();toast('Fotoğraf eklendi')});break;
     case'saveMe':{const v=$('#meIn').value.trim();try{localStorage.setItem(MEKEY,v)}catch(x){}toast(v?'Kaydedildi: '+v:'Ad silindi');break}
     case'syncRecv':$('#fileIn').dataset.mode='merge';$('#fileIn').click();break;
     case'csv':{let c='﻿Şantiye;Kalem;Birim;Toplam;Yapılan;Kalan;Son güncelleme\n';for(const s of db.sites)for(const i of s.items)c+=[s.name,i.name,i.unit||'adet',i.total,i.done,Math.max(i.total-i.done,0),i.updated?fmt(i.updated):''].map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(';')+'\n';download(`kalan-is-${stamp()}.csv`,c,'text/csv');break}
@@ -423,7 +522,7 @@ $('#fileIn').onchange=e=>{const f=e.target.files[0];const tgt=e.target;if(!f)ret
     if(tgt.dataset.mode==='merge'){const m=mergeData(d);view.site=null;view.tab='home';render();mergeReport(m);return}
     if(db.sites.length&&!confirm('Mevcut verilerin yerine yedek yüklensin mi?'))return;delete d.sender;delete d.sentAt;db=d;fixIds(db);save();view.site=null;render();toast('Yedek yüklendi')}catch(x){toast('Dosya okunamadı')}};r.readAsText(f);e.target.value=''};
 window.addEventListener('storage',e=>{if(e.key===KEY){db=load();render()}});
-render();
+applySet();render();
 if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
 </script>
 </body>
