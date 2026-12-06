@@ -18,7 +18,8 @@ C.available=true;
 const COLS=['sites','items','logs','issues','files','vault','ips','targets'];
 const raw={sites:new Map(),items:new Map(),logs:new Map(),issues:new Map(),files:new Map(),vault:new Map(),ips:new Map(),targets:new Map()};
 const last=new Map();let unsubs=[],got=new Set(),pendingWrites=0;
-const stable=o=>JSON.stringify(o,Object.keys(o).sort());
+const sig=v=>typeof v==='string'&&v.length>256?v.length+':'+v.slice(0,48)+v.slice(-96):v;
+const stable=o=>{const k=Object.keys(o).sort(),r={};for(const x of k)r[x]=sig(o[x]);return JSON.stringify(r)};
 const rnd=n=>{const a='abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789';let s='';const r=crypto.getRandomValues(new Uint8Array(n));for(const x of r)s+=a[x%a.length];return s};
 const gref=(...p)=>F.doc(fs,'groups',C.gid,...p);
 
@@ -45,7 +46,8 @@ function struct(){
   const sites=[...raw.sites].map(([id,d])=>({...d,id})).sort((a,b)=>(a.order-b.order)||(a.created-b.created));
   return{sites:sites.map(s=>{
     const log=(L[s.id]||[]).sort((a,b)=>a.t-b.t).map(({siteId,...l})=>l);
-    const items=(I[s.id]||[]).sort((a,b)=>((a.order??0)-(b.order??0))||(a.created-b.created)).map(({siteId,order,...it})=>{const ls=log.filter(l=>l.itemId===it.id);return{...it,zone:it.zone||'',done:Math.max(0,ls.filter(l=>!l.pending).reduce((a,l)=>a+(+l.delta||0),0)),updated:ls.length?ls[ls.length-1].t:it.created}});
+    const byIt=new Map();for(const l of log){const q=byIt.get(l.itemId);if(q)q.push(l);else byIt.set(l.itemId,[l])}
+    const items=(I[s.id]||[]).sort((a,b)=>((a.order??0)-(b.order??0))||(a.created-b.created)).map(({siteId,order,...it})=>{const ls=byIt.get(it.id)||[];return{...it,zone:it.zone||'',done:Math.max(0,ls.filter(l=>!l.pending).reduce((a,l)=>a+(+l.delta||0),0)),updated:ls.length?ls[ls.length-1].t:it.created}});
     const issues=(X[s.id]||[]).map(({siteId,...x})=>x);const files=(FL[s.id]||[]).map(({siteId,...x})=>x);
     return{id:s.id,name:s.name,zones:s.zones||[],photo:s.photo,photoAt:s.photoAt,created:s.created,items,log,issues,files}}),
     ips:[...raw.ips].map(([id,d])=>({...d,id})),
@@ -64,7 +66,7 @@ function start(gid){
   unsubs.push(F.onSnapshot(F.collection(fs,'groups',gid,'members'),d=>{C.members=d.docs.map(x=>({uid:x.id,...x.data()})).sort((a,b)=>(a.joinedAt||0)-(b.joinedAt||0));const me=C.members.find(m=>m.uid===C.uid);C.role=me?me.role:null;if(d.docs.length&&!me&&!d.metadata.fromCache){toastC('Gruptan çıkarıldınız.');leave(true);return}emit()},onErr));
   for(const col of COLS)unsubs.push(F.onSnapshot(F.collection(fs,'groups',gid,col),{includeMetadataChanges:true},snap=>{
     for(const ch of snap.docChanges()){const p=col+'/'+ch.doc.id;if(ch.type==='removed'){raw[col].delete(ch.doc.id);last.delete(p)}else{const d=ch.doc.data();raw[col].set(ch.doc.id,d);last.set(p,stable(d))}}
-    got.add(col);status(snap.metadata);scheduleApply()},onErr));
+    const ch0=!got.has(col)||snap.docChanges().length>0;got.add(col);status(snap.metadata);if(ch0)scheduleApply()},onErr));
 }
 function status(md){const s=!navigator.onLine?'offline':md.hasPendingWrites||pendingWrites>0?'pending':md.fromCache?'connecting':'live';if(s!==C.status){C.status=s;emit()}}
 addEventListener('online',()=>{C.status='connecting';emit()});addEventListener('offline',()=>{C.status='offline';emit()});
