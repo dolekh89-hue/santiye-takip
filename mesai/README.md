@@ -9,7 +9,7 @@ iOS ve Android'de çalışan (ana ekrana eklenen PWA) basit mesai takip uygulama
 - **Mesai tablosu**: Lokasyon bazlı aylık tablo (çalışan × gün), normal/fazla/toplam saat ve günlük toplamlar. Excel'de açılan CSV (özet ve detaylı) ve Yazdır/PDF.
 - **Grup ve yetki**: Admin grup kurar, davet kodu/linki paylaşır. Kullanıcılar yalnızca kendi mesailerini girer ve görür; admin herkesi görür, herkes adına girebilir, düzenleyebilir.
 - **Çevrimdışı**: Kayıtlar önce cihaza yazılır; internet gelince otomatik gönderilir (üstte "Çevrimdışı · cihazda" / "Eşitlendi" göstergesi).
-- **Ayarlar**: Günlük normal çalışma saati (varsayılan 9), Pazarları otomatik tatil işaretleme, JSON yedek al/yükle.
+- **Ayarlar**: İş başı–iş bitiş saati (varsayılan 08.30–18.00; iş bitişinden sonrası fazla mesai), Pazarları otomatik tatil işaretleme, JSON yedek al/yükle.
 
 ## Kurulum (bir kez)
 1. **Firebase kuralları**: Firebase Console → santiye-takip-d9960 projesi → Firestore Database → Rules. `firestore.rules` dosyasının tamamını yapıştırıp **Publish**. (Dosya, Şantiye Takip'in mevcut kurallarını aynen içerir; altına Mesai Takip bölümü eklendi. Şantiye Takip etkilenmez.)

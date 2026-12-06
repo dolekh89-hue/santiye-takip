@@ -125,8 +125,8 @@ const fh=h=>{if(!h)return '0';const r=Math.round(h*100)/100;return String(r).rep
 const trDate=s=>{const d=pd(s);return `${d.getDate()} ${AYLAR[d.getMonth()]} ${d.getFullYear()}, ${['Pazar','Pazartesi','Salı','Çarşamba','Perşembe','Cuma','Cumartesi'][d.getDay()]}`};
 
 // ---------- Veri ----------
-function load(){try{const d=JSON.parse(localStorage.getItem(KEY));if(d&&d.entries)return d}catch(e){}return{me:'',locations:[],entries:[],settings:{normal:9,sundayOT:true}}}
-let db=load();db.settings=db.settings||{normal:9,sundayOT:true};
+function load(){try{const d=JSON.parse(localStorage.getItem(KEY));if(d&&d.entries)return d}catch(e){}return{me:'',locations:[],entries:[],settings:{ws:'08:30',we:'18:00',sundayOT:true}}}
+let db=load();db.settings=Object.assign({ws:'08:30',we:'18:00',sundayOT:true},db.settings||{});
 let pref={};try{pref=JSON.parse(localStorage.getItem(PREF))||{}}catch(e){}
 const savePref=()=>localStorage.setItem(PREF,JSON.stringify(pref));
 function save(){localStorage.setItem(KEY,JSON.stringify(db));window.CLOUD&&window.CLOUD.push&&window.CLOUD.push(db)}
@@ -136,7 +136,7 @@ const inGroup=()=>!!(C().active);
 const isAdmin=()=>!inGroup()||C().role==='admin';
 const myUid=()=>inGroup()?C().uid:'local';
 const myName=()=>db.me||'Ben';
-function settings(){const c=C();if(c.active&&c.group)return{normal:c.group.normal??9,sundayOT:c.group.sundayOT??true};return db.settings}
+function settings(){const c=C();if(c.active&&c.group)return{ws:c.group.ws||'08:30',we:c.group.we||'18:00',sundayOT:c.group.sundayOT??true};return db.settings}
 const canEdit=e=>isAdmin()||e.uid===myUid();
 const locName=id=>(db.locations.find(l=>l.id===id)||{}).name||'(silinmiş lokasyon)';
 const activeLocs=()=>db.locations.filter(l=>l.active!==false);
@@ -145,9 +145,14 @@ function calc(e){
   const tm=s=>{if(!s)return null;const[h,m]=s.split(':').map(Number);return h*60+m};
   let a=tm(e.start),b=tm(e.end);if(a==null||b==null)return{h:0,ot:0,n:0};
   if(b<=a)b+=1440; // gece vardiyası
-  const min=Math.max(0,b-a-(+e.brk||0));const h=min/60;
-  const ot=e.holiday?h:Math.max(0,h-(+settings().normal||0));
-  return{h,ot,n:h-ot}}
+  const brk=+e.brk||0,tot=Math.max(0,b-a-brk);
+  if(e.holiday)return{h:tot/60,ot:tot/60,n:0};
+  // Normal mesai: iş başı–iş bitiş aralığına düşen süre (mola buradan düşülür).
+  // Fazla mesai: bu aralığın dışında (iş bitişinden sonra / iş başından önce) çalışılan süre.
+  const st=settings();let ws=tm(st.ws)??510,we=tm(st.we)??1080;if(we<=ws)we+=1440;
+  let inW=0;for(const k of[0,1440]){inW+=Math.max(0,Math.min(b,we+k)-Math.max(a,ws+k))}
+  const ot=Math.max(0,(b-a)-inW),n=Math.max(0,inW-brk);
+  return{h:(n+ot)/60,ot:ot/60,n:n/60}}
 
 // Kullanıcı yalnızca kendi kayıtlarını görür; admin herkesi görür
 function visible(){return isAdmin()?db.entries:db.entries.filter(e=>e.uid===myUid())}
@@ -178,7 +183,7 @@ function render(){
     <button class="${ui.tab==='cal'?'on':''}" onclick="go('cal')"><span>📅</span>Takvim</button>
     <button class="${ui.tab==='tab'?'on':''}" onclick="go('tab')"><span>📊</span>Tablo</button>
     <button class="${ui.tab==='set'?'on':''}" onclick="go('set')"><span>⚙️</span>Ayarlar</button></div>`;
-  app.innerHTML=head+body+nav+(ui.tab==='cal'?`<button class="fab" onclick="openEntry()">＋ Mesai</button>`:'');
+  app.innerHTML=head+body+nav+(ui.tab==='cal'?`<button class="fab" onclick="openEntry()">＋ Lokasyon kartı</button>`:'');
 }
 function go(t){ui.tab=t;render();scrollTo(0,0)}
 function mon(d){ui.m+=d;if(ui.m<0){ui.m=11;ui.y--}if(ui.m>11){ui.m=0;ui.y++}render()}
@@ -214,7 +219,7 @@ function viewCal(){
   ${locChips()}${whoSelect()}
   <div class="cal">${cells}</div>
   <div class="sec"><span>${trDate(ui.sel)}</span><button class="btn s g" onclick="openEntry()">＋ Ekle</button></div>
-  ${dayL.length?dayL.map(entRow).join(''):`<div class="empty">Bu gün için kayıt yok.</div>`}`}
+  ${dayL.length?dayL.map(entRow).join(''):`<div class="empty">Bu gün için lokasyon kartı yok.<br><button class="btn s" style="margin-top:10px" onclick="openEntry()">＋ Lokasyon kartı aç</button></div>`}`}
 function entRow(e){const c=calc(e);
   return `<button class="ent" onclick="openEntry('${e.id}')"><div class="t"><b>${esc(e.name)}</b><span class="mut">📍 ${esc(locName(e.locId))} · ${e.start}–${e.end}${+e.brk?` · mola ${e.brk} dk`:''}${e.holiday?' · tatil':''}</span>${e.note?`<div class="mut">📝 ${esc(e.note)}</div>`:''}</div><div class="hr">${fh(c.h)} s${c.ot>0?`<small>+${fh(c.ot)} fazla</small>`:''}</div></button>`}
 
@@ -228,7 +233,7 @@ function openEntry(id){
   const locs=activeLocs();
   if(!locs.length&&!(e)){if(isAdmin()){toast('Önce bir lokasyon ekleyin');addLoc()}else toast('Admin henüz lokasyon eklemedi');return}
   const ro=e&&!canEdit(e);
-  const v=e||{date:ui.sel,locId:ui.loc||pref.loc||locs[0].id,start:pref.start||'08:00',end:pref.end||'18:00',brk:pref.brk??60,name:myName(),uid:myUid(),note:''};
+  const v=e||{date:ui.sel,locId:ui.loc||pref.loc||locs[0].id,start:settings().ws,end:settings().we,brk:pref.brk??60,name:myName(),uid:myUid(),note:''};
   if(!e)v.holiday=settings().sundayOT&&dow(v.date)===6;
   const locOpts=[...locs,...(e&&!locs.find(l=>l.id===e.locId)?[{id:e.locId,name:locName(e.locId)}]:[])].map(l=>`<option value="${l.id}" ${l.id===v.locId?'selected':''}>${esc(l.name)}</option>`).join('');
   let who;
@@ -240,7 +245,7 @@ function openEntry(id){
   else if(isAdmin()){who=`<label class="f">Çalışan</label><input id="fName" list="names" value="${esc(v.name)}" placeholder="Çalışan adı">`}
   else who=`<label class="f">Çalışan</label><input value="${esc(v.name)}" disabled>`;
   const names=[...new Set(db.entries.map(x=>x.name))].map(n=>`<option value="${esc(n)}">`).join('');
-  sheet(`<h2>${e?(ro?'Mesai kaydı':'Mesaiyi düzenle'):'Mesai ekle'}<button class="ibtn" onclick="closeSheet()">✕</button></h2>
+  sheet(`<h2>${e?(ro?'Mesai kaydı':'Mesaiyi düzenle'):'Lokasyon kartı aç'}<button class="ibtn" onclick="closeSheet()">✕</button></h2>
   <fieldset ${ro?'disabled':''} style="border:0">
   <label class="f">Şantiye / Lokasyon</label><select id="fLoc">${locOpts}</select>
   ${who}<datalist id="names">${names}</datalist>
@@ -299,7 +304,7 @@ function viewTable(){
     out+=`<div class="sec"><span>📍 ${esc(l.name)}</span><span class="mut">${rows.length} kişi · ${fh(T.h)} s · <span style="color:var(--warn)">+${fh(T.ot)}</span></span></div><div class="tw"><table class="mt"><thead><tr>${th}</tr></thead><tbody>${tr}${sum}</tbody></table></div>`}
   return `${monNav()}<div class="pt">Mesai Tablosu – ${AYLAR[ui.m]} ${ui.y}</div>${sel}${whoSelect()}
   ${out||`<div class="empty">${AYLAR[ui.m]} ${ui.y} için kayıt yok.</div>`}
-  ${out?`<div class="card noprint"><b>Dışa aktar</b><div class="mut" style="margin:4px 0 6px">Excel'de açılabilir dosyalar (normal mesai sınırı: ${fh(settings().normal)} saat/gün)</div>
+  ${out?`<div class="card noprint"><b>Dışa aktar</b><div class="mut" style="margin:4px 0 6px">Excel'de açılabilir dosyalar (normal mesai: ${settings().ws}–${settings().we}, sonrası fazla mesai)</div>
   <div class="g2"><button class="btn g s" onclick="exportCSV('ozet')">📊 Özet tablo (Excel)</button><button class="btn g s" onclick="exportCSV('detay')">📋 Detaylı liste (Excel)</button></div>
   <button class="btn g s w" onclick="window.print()">🖨️ Yazdır / PDF</button></div>`:''}`}
 function download(name,text,type){const b=new Blob([text],{type});const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},500)}
@@ -338,7 +343,8 @@ function viewSet(){
   <div class="card"><div class="row"><b class="sp">Şantiyeler / Lokasyonlar</b>${isAdmin()?`<button class="btn s" onclick="addLoc()">＋ Ekle</button>`:''}</div>
     <div class="list" style="margin-top:6px">${db.locations.length?db.locations.map(l=>{const cnt=visible().filter(e=>e.locId===l.id).length;return `<div class="li"><span>📍 ${esc(l.name)} <span class="mut">· ${cnt} kayıt${l.active===false?' · pasif':''}</span></span>${isAdmin()?`<button class="btn g s" onclick="editLoc('${l.id}')">Düzenle</button>`:''}</div>`}).join(''):`<div class="mut">Henüz lokasyon yok.</div>`}</div></div>
   <div class="card"><b>Mesai hesabı</b>
-    <label class="f">Günlük normal çalışma (saat) – üstü fazla mesai sayılır</label><input type="number" inputmode="decimal" step="0.5" min="0" id="sNorm" value="${s.normal}" ${isAdmin()?'':'disabled'}>
+    <div class="mut" style="margin-top:4px">İş bitiş saatinden sonra (ve iş başından önce) çalışılan süre fazla mesai sayılır.</div>
+    <div class="g2"><div><label class="f">İş başı</label><input type="time" id="sWs" value="${s.ws}" ${isAdmin()?'':'disabled'}></div><div><label class="f">İş bitişi</label><input type="time" id="sWe" value="${s.we}" ${isAdmin()?'':'disabled'}></div></div>
     <label class="row" style="margin-top:10px"><input type="checkbox" id="sSun" ${s.sundayOT?'checked':''} ${isAdmin()?'':'disabled'}><span>Pazar günleri otomatik "tatil" işaretlensin</span></label>
     ${isAdmin()?`<button class="btn s w" onclick="saveSettings()">Kaydet</button>`:`<div class="mut" style="margin-top:6px">Bu ayarları admin belirler.</div>`}</div>
   <div class="card"><b>Yedek</b><div class="mut" style="margin:4px 0 8px">Tüm verileri dosyaya alın veya geri yükleyin.</div>
@@ -347,7 +353,7 @@ function viewSet(){
 function setName(){const n=$('#sName').value.trim();if(!n)return toast('Adınızı yazın');const old=db.me;db.me=n;
   for(const e of db.entries)if(e.uid===myUid()&&(e.name===old||!old))e.name=n;
   save();C().setName&&C().setName(n);toast('Kaydedildi');render()}
-function saveSettings(){const normal=+$('#sNorm').value||0,sundayOT=$('#sSun').checked;if(inGroup())C().setGroup({normal,sundayOT});else{db.settings={normal,sundayOT};save()}toast('Kaydedildi');render()}
+function saveSettings(){const ws=$('#sWs').value||'08:30',we=$('#sWe').value||'18:00',sundayOT=$('#sSun').checked;if(inGroup())C().setGroup({ws,we,sundayOT});else{db.settings={ws,we,sundayOT};save()}toast('Kaydedildi');render()}
 function addLoc(){const n=prompt('Şantiye / lokasyon adı');if(!n||!n.trim())return;db.locations.push({id:uid(),name:n.trim(),active:true,created:Date.now(),by:myName()});save();render();toast('Lokasyon eklendi')}
 function editLoc(id){const l=db.locations.find(x=>x.id===id);const cnt=db.entries.filter(e=>e.locId===id).length;
   sheet(`<h2>Lokasyon<button class="ibtn" onclick="closeSheet()">✕</button></h2><label class="f">Ad</label><input id="lN" value="${esc(l.name)}">

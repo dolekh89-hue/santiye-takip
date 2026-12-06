@@ -65,7 +65,7 @@ C.push=db=>{if(!C.active||!C.synced)return;
 
 C.createGroup=async(name,me,db,settings)=>{
   const uid=await ensureAuth();const gid=F.doc(F.collection(fs,ROOT)).id,code=rnd(8);
-  await F.setDoc(F.doc(fs,ROOT,gid),{name,adminUid:uid,code,createdAt:Date.now(),normal:+settings.normal||9,sundayOT:settings.sundayOT!==false});
+  await F.setDoc(F.doc(fs,ROOT,gid),{name,adminUid:uid,code,createdAt:Date.now(),ws:settings.ws||'08:30',we:settings.we||'18:00',sundayOT:settings.sundayOT!==false});
   await F.setDoc(F.doc(fs,ROOT,gid,'members',uid),{name:me,role:'admin',joinedAt:Date.now()});
   for(const e of db.entries||[])if(!e.uid||e.uid==='local'){e.uid=uid}
   const docs=[...docsOf(db)];
