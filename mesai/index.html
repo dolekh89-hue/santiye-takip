@@ -180,6 +180,10 @@ function calc(e){
   return{h:(n+ot)/60,ot:ot/60,n:n/60}}
 
 // Kullanıcı yalnızca kendi kayıtlarını görür; admin herkesi görür
+// Onay: st='p' onay bekliyor, st='r' reddedildi, alan yoksa onaylı
+const approved=e=>!e.st;
+const stTag=e=>e.st==='p'?'<span class="tag" style="background:#ffb02033;color:var(--warn)">⏳ Onay bekliyor</span>':e.st==='r'?'<span class="tag" style="background:#ff5d5d33;color:var(--bad)">✕ Reddedildi</span>':'';
+const pendingApprovals=()=>isAdmin()&&inGroup()?db.entries.filter(e=>e.st==='p'):[];
 function visible(){return isAdmin()?db.entries:db.entries.filter(e=>e.uid===myUid())}
 function filtered(){
   let L=visible();
@@ -203,7 +207,7 @@ function render(){
   const app=$('#app');
   const head=`<div class="top"><h1>${{kart:'Mesai Kartları',cal:'Takvim',tab:'Mesai Tablosu',set:'Ayarlar'}[ui.tab]}</h1>${statusChip()}</div>`;
   const body=ui.tab==='kart'?viewCards():ui.tab==='cal'?viewCal():ui.tab==='tab'?viewTable():viewSet();
-  const pc=myPending().length;
+  const pc=myPending().length+pendingApprovals().length;
   const nav=`<div class="nav">
     <button class="${ui.tab==='kart'?'on':''}" onclick="go('kart')" style="position:relative"><span>🗂️</span>Kartlar${pc?`<em class="bdg">${pc}</em>`:''}</button>
     <button class="${ui.tab==='cal'?'on':''}" onclick="go('cal')"><span>📅</span>Takvim</button>
@@ -229,7 +233,7 @@ function viewCal(){
   const pre=`${ui.y}-${pad(ui.m+1)}-`;
   const L=filtered().filter(e=>e.date.startsWith(pre));
   const byDay={};let H=0,O=0;const days=new Set();
-  for(const e of L){const c=calc(e);(byDay[e.date]=byDay[e.date]||{h:0,ot:0});byDay[e.date].h+=c.h;byDay[e.date].ot+=c.ot;H+=c.h;O+=c.ot;days.add(e.date)}
+  for(const e of L.filter(approved)){const c=calc(e);(byDay[e.date]=byDay[e.date]||{h:0,ot:0});byDay[e.date].h+=c.h;byDay[e.date].ot+=c.ot;H+=c.h;O+=c.ot;days.add(e.date)}
   const first=new Date(ui.y,ui.m,1),n=new Date(ui.y,ui.m+1,0).getDate(),off=(first.getDay()+6)%7,today=ymd(new Date());
   let cells=GUN.map(g=>`<div class="wd">${g}</div>`).join('');
   for(let i=0;i<off;i++)cells+=`<div class="d x"></div>`;
@@ -243,7 +247,7 @@ function viewCal(){
   <div class="sec"><span>${trDate(ui.sel)}</span><button class="btn s g" onclick="newCard()">＋ Ekle</button></div>
   ${dayL.length?dayL.map(entRow).join(''):`<div class="empty">Bu gün için kayıt yok.</div>`}`}
 function entRow(e){const c=calc(e);
-  return `<button class="ent" onclick="openEntry('${e.id}')"><div class="t"><b>${esc(e.name)}</b><span class="mut">📍 ${esc(locName(e))} · ${e.start}–${e.end}${e.holiday?' · tatil':''}</span>${e.note?`<div class="mut">📝 ${esc(e.note)}</div>`:''}</div><div class="hr" style="color:var(--warn)">${c.ot>0?fh(c.ot)+' s':'<span class="mut">mesai yok</span>'}</div></button>`}
+  return `<button class="ent" onclick="openEntry('${e.id}')"><div class="t"><b>${esc(e.name)}</b><span class="mut">📍 ${esc(locName(e))} · ${e.start}–${e.end}${e.holiday?' · tatil':''}</span>${stTag(e)?`<div style="margin-top:4px">${stTag(e)}</div>`:''}${e.note?`<div class="mut">📝 ${esc(e.note)}</div>`:''}</div><div class="hr" style="color:var(--warn)">${c.ot>0?fh(c.ot)+' s':'<span class="mut">mesai yok</span>'}</div></button>`}
 
 // ---------- Kayıt formu ----------
 let sheetClose=null;
@@ -275,7 +279,8 @@ function openEntry(id){
   </fieldset>
   <div class="calc" id="fCalc"></div>
   ${ro?'':`<button class="btn w" onclick="saveEntry('${id||''}')">Kaydet</button>`}
-  ${e&&!ro?`<div class="g2"><button class="btn g w" onclick="dupEntry('${id}')">Ertesi güne kopyala</button><button class="btn r w" onclick="delEntry('${id}')">Sil</button></div>`:''}
+  ${e&&!ro?`<div class="g2"><button class="btn g w" onclick="dupEntry('${id}')">Ertesi güne kopyala</button>${isAdmin()||e.st?`<button class="btn r w" onclick="delEntry('${id}')">Sil</button>`:''}</div>`:''}
+  ${e&&!isAdmin()&&!e.st&&!e.cardId?`<div class="mut" style="margin-top:8px">Onaylı kayıt. Değiştirirseniz tekrar admin onayına gider.</div>`:''}
   ${e?`<div class="mut" style="margin-top:10px">Giren: ${esc(e.by||e.name)}${e.updated?' · '+new Date(e.updated).toLocaleString('tr-TR'):''}</div>`:''}`);
   upd()}
 function formVal(){return{date:$('#fDate').value,start:$('#fS').value,end:$('#fE').value,brk:0,holiday:$('#fHol').checked}}
@@ -292,18 +297,18 @@ function saveEntry(id){
       if(!inGroup()&&name!==myName())euid='';}
   }
   const t=Date.now();
-  const rec={loc,locId:'',uid:euid,name,date,...f,note:$('#fNote').value.trim(),by:myName(),updated:t};
+  const rec={loc,locId:'',uid:euid,name,date,...f,note:$('#fNote').value.trim(),by:myName(),updated:t,st:isAdmin()||(id&&(db.entries.find(x=>x.id===id)||{}).cardId)?'':'p'};
   if(id){const e=db.entries.find(x=>x.id===id);Object.assign(e,rec)}
   else db.entries.push({id:uid(),t,...rec});
   pref.locName=loc;savePref();
   db.entries.sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:(a.start<b.start?-1:1));
-  save();closeSheet();ui.sel=date;const d=pd(date);ui.y=d.getFullYear();ui.m=d.getMonth();render();toast(inGroup()?(navigator.onLine?'Kaydedildi ve gönderildi':'Cihaza kaydedildi · internet gelince gönderilecek'):'Kaydedildi')}
+  save();closeSheet();ui.sel=date;const d=pd(date);ui.y=d.getFullYear();ui.m=d.getMonth();render();toast(!isAdmin()?'Admin onayına gönderildi':inGroup()?(navigator.onLine?'Kaydedildi ve gönderildi':'Cihaza kaydedildi · internet gelince gönderilecek'):'Kaydedildi')}
 function delEntry(id){if(!confirm('Bu mesai kaydı silinsin mi?'))return;db.entries=db.entries.filter(e=>e.id!==id);save();closeSheet();render();toast('Silindi')}
-function dupEntry(id){const e=db.entries.find(x=>x.id===id);const d=pd(e.date);d.setDate(d.getDate()+1);const n={...e,cardId:undefined,id:uid(),date:ymd(d),t:Date.now(),updated:Date.now(),by:myName(),holiday:settings().sundayOT&&dow(ymd(d))===6};db.entries.push(n);save();closeSheet();ui.sel=n.date;ui.y=d.getFullYear();ui.m=d.getMonth();render();toast('Ertesi güne kopyalandı')}
+function dupEntry(id){const e=db.entries.find(x=>x.id===id);const d=pd(e.date);d.setDate(d.getDate()+1);const n={...e,cardId:undefined,st:isAdmin()?'':'p',id:uid(),date:ymd(d),t:Date.now(),updated:Date.now(),by:myName(),holiday:settings().sundayOT&&dow(ymd(d))===6};db.entries.push(n);save();closeSheet();ui.sel=n.date;ui.y=d.getFullYear();ui.m=d.getMonth();render();toast('Ertesi güne kopyalandı')}
 
 // ---------- Tablo ----------
 function download(name,text,type){const b=new Blob([text],{type});const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},500)}
-function monthEntries(){const pre=`${ui.y}-${pad(ui.m+1)}-`;return filtered().filter(e=>e.date.startsWith(pre))}
+function monthEntries(){const pre=`${ui.y}-${pad(ui.m+1)}-`;return filtered().filter(e=>e.date.startsWith(pre)&&approved(e))}
 function byPerson(L){const m=new Map();for(const e of L){const k=(e.uid||'')+'|'+e.name;if(!m.has(k))m.set(k,{name:e.name,list:[]});m.get(k).list.push(e)}
   const P=[...m.values()].sort((a,b)=>a.name.localeCompare(b.name,'tr'));
   for(const p of P){p.list.sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:(a.start<b.start?-1:1));p.n=0;p.ot=0;p.h=0;p.days=new Set();for(const e of p.list){const c=calc(e);p.n+=c.n;p.ot+=c.ot;p.h+=c.h;p.days.add(e.date)}}
@@ -399,16 +404,23 @@ function viewCards(){
     const open=C2.filter(c=>c.workers.some(w=>!cardEntry(c,w))),done=C2.filter(c=>!c.workers.some(w=>!cardEntry(c,w))).slice(0,15);
     const mine=myPending();
     return `<div style="padding:4px 16px"><button class="btn w" onclick="newCard()">＋ Mesai kartı aç</button></div>
+    ${apprBox()}
     ${mine.length&&inGroup()?`<div class="sec"><span>Benim saatimi bekleyenler</span></div>${mine.map(c=>fillBox(c,myUid())).join('')}`:''}
     <div class="sec"><span>Açık kartlar</span><span class="mut">${open.length}</span></div>
     ${open.length?open.map(adminCard).join(''):`<div class="empty">Açık kart yok. Mesai yapılacak gün için "Mesai kartı aç"a basın.</div>`}
+    ${(()=>{const R=db.entries.filter(e=>!e.cardId&&!e.st&&e.uid&&e.uid!==myUid()&&e.uid!=='local').sort((a,b)=>(b.updated||0)-(a.updated||0)).slice(0,10);return R.length?`<div class="sec"><span>Çalışanların açtığı kartlar (onaylı)</span></div>${R.map(entRow).join('')}`:''})()}
     ${done.length?`<div class="sec"><span>Tamamlananlar</span></div>${done.map(adminCard).join('')}`:''}`}
   const mine=myPending().sort((a,b)=>a.date<b.date?-1:1);
-  const doneC=(db.cards||[]).filter(c=>c.workers.includes(myUid())&&cardEntry(c,myUid())).sort((a,b)=>a.date<b.date?1:-1).slice(0,10);
+  const myE=db.entries.filter(e=>e.uid===myUid()).sort((a,b)=>a.date<b.date?1:-1).slice(0,15);
   return `<div style="padding:4px 16px"><button class="btn w" onclick="newCard()">＋ Mesai kartı aç</button></div>
   <div class="sec"><span>Saat girmeniz gereken kartlar</span><span class="mut">${mine.length}</span></div>
   ${mine.length?mine.map(c=>fillBox(c,myUid())).join(''):`<div class="empty">Bekleyen kart yok 👍<br>Mesai yaptığınız gün \"Mesai kartı aç\" ile lokasyonu ve saatleri yazın.</div>`}
-  ${doneC.length?`<div class="sec"><span>Girdiklerim</span></div>${doneC.map(c=>{const e=cardEntry(c,myUid()),k=calc(e);return `<button class="ent" onclick="openEntry('${e.id}')"><div class="t"><b>📍 ${esc(locName(c))}</b><span class="mut">${shortDate(c.date)} · ${e.start}–${e.end}</span></div><div class="hr">${fh(k.h)} s${k.ot>0?`<small>+${fh(k.ot)} mesai</small>`:''}</div></button>`}).join('')}`:''}`}
+  ${myE.length?`<div class="sec"><span>Girdiklerim</span></div>${myE.map(e=>{const k=calc(e);return `<button class="ent" onclick="openEntry('${e.id}')"><div class="t"><b>📍 ${esc(locName(e))}</b><span class="mut">${shortDate(e.date)} · ${e.start}–${e.end}</span>${stTag(e)?`<div style="margin-top:4px">${stTag(e)}</div>`:''}</div><div class="hr" style="color:var(--warn)">${k.ot>0?fh(k.ot)+' s':'<span class="mut">mesai yok</span>'}</div></button>`}).join('')}`:''}`}
+function apprBox(){const P=pendingApprovals().sort((a,b)=>a.date<b.date?-1:1);if(!P.length)return '';
+  return `<div class="sec"><span>Onay bekleyenler</span><span class="mut">${P.length}</span></div>${P.map(e=>{const k=calc(e);return `<div class="kc" style="border-left-color:var(--warn)"><div class="kh"><div><b>👷 ${esc(e.name)}</b><div class="mut">📍 ${esc(locName(e))} · ${shortDate(e.date)}</div><div class="mut">${e.start}–${e.end}${e.note?' · 📝 '+esc(e.note):''}</div></div><div style="text-align:right;font-weight:800;color:var(--warn)">${k.ot>0?fh(k.ot)+' s':'—'}<div class="mut" style="font-weight:400">mesai</div></div></div>
+  <div class="g2" style="margin-top:10px"><button class="btn s" onclick="approve('${e.id}',true)">✓ Onayla</button><button class="btn r s" onclick="approve('${e.id}',false)">✕ Reddet</button></div></div>`}).join('')}`}
+function approve(id,ok){const e=db.entries.find(x=>x.id===id);if(!e)return;if(!ok&&!confirm(`${e.name} – ${trD(e.date)} kaydı reddedilsin mi?`))return;
+  e.st=ok?'':'r';e.approvedBy=myName();e.approvedAt=Date.now();save();render();toast(ok?'Onaylandı, tabloya eklendi':'Reddedildi')}
 function fillBox(c,u){const id=c.id+'_'+u.replace(/\W/g,'');const fut=c.date>ymd(new Date());
   return `<div class="kc"><div class="kh"><div><b>📍 ${esc(locName(c))}</b><div class="mut">${shortDate(c.date)}${fut?' · yaklaşan':''}</div>${c.note?`<div class="mut">📝 ${esc(c.note)}</div>`:''}</div></div>
   <div class="fb"><div><label class="f">Giriş</label><input type="time" id="s_${id}" value="${c.start||settings().ws}"></div><div><label class="f" style="color:var(--acc);font-weight:700">Çıkış saati</label><input type="time" id="e_${id}" value="" style="border-color:var(--acc)"></div></div>

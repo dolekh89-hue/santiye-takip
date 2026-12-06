@@ -38,6 +38,11 @@ service cloud.firestore {
     function mMemberDoc(g) { return /databases/$(database)/documents/mesaiGroups/$(g)/members/$(request.auth.uid); }
     function mIsMember(g) { return signedIn() && exists(mMemberDoc(g)); }
     function mIsAdmin(g) { return mIsMember(g) && get(mMemberDoc(g)).data.role == 'admin'; }
+    function mCardOk(g) {
+      return request.resource.data.get('cardId', '') != ''
+        && exists(/databases/$(database)/documents/mesaiGroups/$(g)/cards/$(request.resource.data.cardId))
+        && request.auth.uid in get(/databases/$(database)/documents/mesaiGroups/$(g)/cards/$(request.resource.data.cardId)).data.workers;
+    }
     function mGroupData(g) { return get(/databases/$(database)/documents/mesaiGroups/$(g)).data; }
 
     match /mesaiGroups/{g} {
@@ -67,13 +72,16 @@ service cloud.firestore {
         allow write: if mIsAdmin(g);
       }
 
-      // Mesai kayıtları: herkes yalnız kendi kaydını görür/girer, admin hepsini görür ve herkes adına girer
+      // Mesai kayıtları: herkes yalnız kendi kaydını görür/girer, admin hepsini görür ve herkes adına girer.
+      // Admin olmayanın kendi açtığı kayıt onay bekler (st == 'p'); admin kartından girilen saat onaysız geçer.
       match /entries/{id} {
         allow read: if mIsAdmin(g) || (mIsMember(g) && resource.data.uid == request.auth.uid);
-        allow create: if mIsMember(g) && (mIsAdmin(g) || request.resource.data.uid == request.auth.uid);
+        allow create: if mIsMember(g) && (mIsAdmin(g) ||
+          (request.resource.data.uid == request.auth.uid && (request.resource.data.get('st', '') == 'p' || mCardOk(g))));
         allow update: if mIsAdmin(g) ||
-          (mIsMember(g) && resource.data.uid == request.auth.uid && request.resource.data.uid == request.auth.uid);
-        allow delete: if mIsAdmin(g) || (mIsMember(g) && resource.data.uid == request.auth.uid);
+          (mIsMember(g) && resource.data.uid == request.auth.uid && request.resource.data.uid == request.auth.uid
+            && (request.resource.data.get('st', '') == 'p' || mCardOk(g)));
+        allow delete: if mIsAdmin(g) || (mIsMember(g) && resource.data.uid == request.auth.uid && resource.data.get('st', '') != '');
       }
     }
   }
