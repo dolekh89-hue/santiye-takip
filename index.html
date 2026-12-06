@@ -1000,11 +1000,11 @@ const pendOf=(s,it)=>s.log.filter(l=>l.pending&&l.itemId===it.id).reduce((a,l)=>
 function addProgress(s,it,delta,note){
   if(delta>0){const room=num(it.total-it.done-pendOf(s,it));if(room<=0){toast(`${it.name}: toplam ${fmtN(it.total)} ${uLabel(unitOf(it))} doldu. Fazlası için kalemin toplamını artırın.`);return false}if(delta>room){toast(`Kalan ${fmtN(room)} olduğu için ${fmtN(room)} girildi`);delta=room}}
   if(!isAdmin()){const eff=num(it.done+pendOf(s,it)),nd=Math.max(0,num(eff+delta)),real=num(nd-eff);if(!real){toast('Değişiklik yok');return false}
-    s.log.push(pLog(it,real,note));save();toast(`${it.name}: ${real>0?'+':''}${fmtN(real)} ${uLabel(unitOf(it))} · admin onayı bekliyor ⏳`);return true}
+    s.log.push(pLog(it,real,note));save();toast(`${it.name}${it.zone?' ('+zoneName(s,it.zone)+')':''}: ${real>0?'+':''}${fmtN(real)} ${uLabel(unitOf(it))} · admin onayı bekliyor ⏳`);return true}
   const before=it.done;it.done=Math.max(0,num(it.done+delta));const real=num(it.done-before);if(!real){toast('Değişiklik yok');return false}
   it.updated=Date.now();s.log.push({id:uid(),by:ME(),t:Date.now(),itemId:it.id,itemName:it.name,delta:real,note:note||''});save();
   const left=Math.max(it.total-it.done,0);
-  toast(`${it.name}: ${real>0?'+':''}${fmtN(real)} ${uLabel(unitOf(it))} → kalan ${fmtN(left)}${it.done>it.total?' (toplamı aştı!)':''}`);return true;
+  toast(`${it.name}${it.zone?' ('+zoneName(s,it.zone)+')':''}: ${real>0?'+':''}${fmtN(real)} ${uLabel(unitOf(it))} → kalan ${fmtN(left)}${it.done>it.total?' (toplamı aştı!)':''}`);return true;
 }
 
 /* ---------- voice ---------- */
@@ -1025,32 +1025,57 @@ function matchItem(text,items){
     if(sc>score){score=sc;best=it}}
   return best;
 }
+const ORD={birinci:1,ikinci:2,üçüncü:3,dördüncü:4,beşinci:5,altıncı:6,yedinci:7,sekizinci:8,dokuzuncu:9,onuncu:10};
+// metinde geçen kat / mahal adını bulur; bulunan kelimeleri metinden çıkarır
+function findZone(text,s){const zs=s.zones||[];if(!zs.length)return{z:null,rest:text};
+  let t=' '+text.replace(/\b(birinci|ikinci|üçüncü|dördüncü|beşinci|altıncı|yedinci|sekizinci|dokuzuncu|onuncu)\b/g,m=>ORD[m])+' ';
+  let best=null,bl=0,span=null;
+  for(const z of zs){const zn=norm(z.name);const m=zn.match(/^(-?\d+)\s*(kat|blok)?/);let re;
+    if(m){re=new RegExp('\\s(-?'+m[1]+')\\s*(?:\\.|\'|’)?\\s*(?:nci\\s|ncı\\s|üncü\\s|uncu\\s)?'+(m[2]||'kat')+'\\S*','i')}
+    else{let ws=zn.split(' ').filter(w=>w.length>1);if(ws.length>1&&/^kat/.test(ws[ws.length-1]))ws=ws.slice(0,-1);re=new RegExp('\\s'+ws.map(w=>w.slice(0,Math.max(3,w.length-1)).replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'\\S*').join('\\s+'),'i')}
+    const r=t.match(re);if(r&&r[0].length>bl){bl=r[0].length;best=z;span=r[0]}}
+  return best?{z:best,rest:t.replace(span,' ').replace(/\s+/g,' ').trim()}:{z:null,rest:text}}
 function runCommand(raw){
-  const text=norm(raw);if(!text)return;
+  const text=norm(raw);if(!text)return {err:'Bir şey söyleyin veya yazın'};
   let s=view.site&&site(view.site);
-  // şantiye adı geçiyorsa onu seç
   for(const x of db.sites){const sn=norm(x.name);const num=sn.match(/\d+/);if(text.includes(sn)||(num&&new RegExp('şantiye\\s*'+num[0]+'\\b').test(text))){s=x;break}}
-  if(!s){if(db.sites.length===1)s=db.sites[0];else return toast('Önce bir şantiye açın veya şantiye adını söyleyin')}
+  if(!s){if(db.sites.length===1)s=db.sites[0];else return {err:'Önce bir şantiye açın veya şantiye adını söyleyin'}}
   const im=raw.trim().match(/^(sorun|problem|not|anımsat\S*|hatırlat\S*)\s*[:,-]?\s*(.+)$/i);
-  if(im){const body=im[2].trim(),lm=body.match(/kat\s*\S+(\s*(oda|daire|blok|bölüm)\s*\S+)?/i);const it2=matchItem(norm(body),s.items);
+  if(im){closeSheet();const body=im[2].trim(),fz=findZone(norm(body),s),lm=body.match(/kat\s*\S+(\s*(oda|daire|blok|bölüm)\s*\S+)?/i);const it2=matchItem(norm(body),fz.z?s.items.filter(i=>i.zone===fz.z.id):s.items);
     view.site=s.id;view.tab='home';view.sub='issues';render();
-    issueForm(s,null,{type:/^(not|anımsat|hatırlat)/i.test(im[1])?'rem':'issue',text:body.charAt(0).toLocaleUpperCase('tr-TR')+body.slice(1),loc:lm?lm[0].replace(/\b\w/g,c=>c.toLocaleUpperCase('tr-TR')):'',itemId:it2?it2.id:''});return}
-  const it=matchItem(text.replace(/şantiye\s*\d+/,''),s.items);
-  const n=parseNum(text.replace(/şantiye\s*\d+/,''));
-  if(!it)return toast(`"${raw}" – kalem bulunamadı (${s.name})`);
-  if(n===null)return toast(`${it.name}: adet anlaşılamadı`);
-  if(/toplam/.test(text)){s.log.push({id:uid(),by:ME(),t:Date.now(),itemId:it.id,itemName:it.name,delta:0,note:`toplam ${it.total}→${n}`});it.total=n;it.updated=Date.now();save();toast(`${it.name}: toplam ${n}`)}
-  else{const neg=/(eksilt|çıkar|geri al|düş|iptal|sil|eksi)/.test(text);addProgress(s,it,neg?-n:n,'sesle: '+raw)}
-  view.site=s.id;view.tab='home';render();
+    setTimeout(()=>issueForm(s,null,{type:/^(not|anımsat|hatırlat)/i.test(im[1])?'rem':'issue',text:body.charAt(0).toLocaleUpperCase('tr-TR')+body.slice(1),loc:fz.z?fz.z.name:(lm?lm[0].replace(/\b\w/g,c=>c.toLocaleUpperCase('tr-TR')):''),itemId:it2?it2.id:''}),250);return {ok:1}}
+  let t2=text.replace(/şantiye\s*\d+/,'');for(const x of db.sites)t2=t2.replace(norm(x.name),' ');
+  const fz=findZone(t2,s);t2=fz.rest;
+  const zs=s.zones||[];let pool=s.items;
+  if(zs.length){
+    if(fz.z){pool=s.items.filter(i=>i.zone===fz.z.id);if(!pool.length)return {err:`${fz.z.name} içinde kalem yok. Önce bu kata kalem ekleyin.`,s}}
+    else{const any=matchItem(t2,s.items);if(!any)return {err:`"${raw}" – kalem bulunamadı (${s.name})`,s};
+      const kind=shortName(any.name);const where=s.items.filter(i=>shortName(i.name)===kind);const zonesW=[...new Set(where.map(i=>i.zone||''))];
+      if(zonesW.some(z=>z))return {err:`📍 Lokasyon belirtilmedi. Hangi katta / mahalde? Örn: "${zoneName(s,zonesW.find(z=>z))} ${parseNum(t2)??10} ${kind.toLocaleLowerCase('tr-TR')}"`,s,zones:zonesW}
+      pool=where}}
+  const it=matchItem(t2,pool);
+  const n=parseNum(t2);
+  if(!it)return {err:fz.z?`${fz.z.name} içinde "${raw}" kalemi bulunamadı. Bu katta: ${pool.map(i=>i.name).join(', ')}`:`"${raw}" – kalem bulunamadı (${s.name})`,s,zones:fz.z?null:undefined};
+  if(n===null)return {err:`${it.name}: adet anlaşılamadı. Örn: "${zs.length?zoneName(s,it.zone)+' ':''}10 ${shortName(it.name).toLocaleLowerCase('tr-TR')}"`,s};
+  closeSheet();
+  if(/toplam/.test(text)){s.log.push({id:uid(),by:ME(),t:Date.now(),itemId:it.id,itemName:it.name,delta:0,note:`toplam ${it.total}→${n}`});it.total=n;it.updated=Date.now();save();toast(`${it.name}${it.zone?' ('+zoneName(s,it.zone)+')':''}: toplam ${n}`)}
+  else{const neg=/(eksilt|çıkar|geri al|düş|iptal|sil|eksi)/.test(text);addProgress(s,it,neg?-n:n,(it.zone?zoneName(s,it.zone)+' · ':'')+'yazılı: '+raw)}
+  view.site=s.id;view.tab='home';if(it.zone){view.zsel=it.zone}render();return {ok:1};
 }
 let rec=null;
 function stopRec(){if(rec){try{rec.abort()}catch(e){}rec=null}}
 function voiceSheet(){
   const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
   const s=view.site&&site(view.site);
-  openSheet(`<h3>🎤 Konuşarak gir</h3><div class="mut">${s?esc(s.name)+' için':'Şantiye adını da söyleyebilirsiniz'} · Örn: <i>"Kamera 4 adet takıldı"</i>, <i>"Kablo 120 metre çekildi"</i>, <i>"Switch 2 eksilt"</i>, <i>"Sorun kat 2 oda 21 tava yok kamera takılamadı"</i></div><label>Söylediğiniz / yazdığınız</label><div class="inrow"><input id="vIn" placeholder="Kamera 4 adet takıldı" enterkeyhint="done"><button class="ibtn" id="vMic" style="background:var(--warn);color:var(--on)">🎤</button></div><div class="listen" id="vSt">${SR?'Dinlemek için 🎤 düğmesine basın':'Kutuya dokunup klavyedeki 🎤 ile konuşun'}</div><button class="btn" id="vOk">Uygula</button>`,sh=>{
+  openSheet(`<h3>🎤 Konuşarak gir</h3><div class="mut">${s?esc(s.name)+' için':'Şantiye adını da söyleyebilirsiniz'} · Örn: <i>"Zemin katta 10 kamera taktım"</i>, <i>"Bodrum 2 NVR montajı"</i>, <i>"Kablo 120 metre çekildi"</i>, <i>"Switch 2 eksilt"</i>, <i>"Sorun kat 2 oda 21 tava yok kamera takılamadı"</i></div><label>Söylediğiniz / yazdığınız</label><div class="inrow"><input id="vIn" placeholder="Zemin katta 10 kamera taktım" enterkeyhint="done"><button class="ibtn" id="vMic" style="background:var(--warn);color:var(--on)">🎤</button></div><div class="listen" id="vSt">${SR?'Dinlemek için 🎤 düğmesine basın':'Kutuya dokunup klavyedeki 🎤 ile konuşun'}</div><div id="vZ"></div><button class="btn" id="vOk">Uygula</button>`,sh=>{
     const inp=sh.querySelector('#vIn'),st=sh.querySelector('#vSt');
-    const go=()=>{const v=inp.value.trim();if(!v)return toast('Bir şey söyleyin veya yazın');closeSheet();runCommand(v)};
+    const zw=sh.querySelector('#vZ');
+    const go=()=>{const v=inp.value.trim();if(!v)return toast('Bir şey söyleyin veya yazın');const r=runCommand(v)||{};if(r.ok)return;
+      st.innerHTML=`<span style="color:var(--bad);font-weight:600">${esc(r.err||'Anlaşılamadı')}</span>`;
+      const ss=r.s;if(ss&&(ss.zones||[]).length){const list=(r.zones&&r.zones.length?r.zones.filter(Boolean).map(id=>zoneOf(ss,id)).filter(Boolean):ss.zones);
+        zw.innerHTML=`<div class="mut" style="font-size:12px;margin:8px 0 4px">Lokasyon seçin:</div><div class="chips" style="padding:0;flex-wrap:wrap">${list.map(z=>`<button data-zn="${esc(z.name)}">📍 ${esc(z.name)}</button>`).join('')}</div>`;
+        zw.querySelectorAll('[data-zn]').forEach(b=>b.onclick=()=>{inp.value=b.dataset.zn+' '+inp.value.replace(new RegExp('^'+b.dataset.zn.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'\\s*','i'),'');go()})}
+      if(navigator.vibrate)navigator.vibrate(80)};
     sh.querySelector('#vOk').onclick=go;inp.onkeydown=e=>{if(e.key==='Enter')go()};
     const start=()=>{if(!SR){inp.focus();return}
       stopRec();rec=new SR();rec.lang='tr-TR';rec.interimResults=true;rec.continuous=false;
