@@ -82,6 +82,8 @@ table.mt tr.sum td{background:var(--card2);font-weight:800}
 .xs td.l{white-space:normal;word-break:break-word;min-width:60px}
 .xs th{background:#e9edf3;font-weight:700;color:#333;position:sticky;top:0}
 .xs td.l{text-align:left}
+.xs input[type=checkbox]{width:20px;height:20px}
+.ap{border:1.5px solid var(--warn)}
 .xs tbody tr:nth-child(even) td{background:#f7f9fb}
 .xs tfoot td{background:#dfe7f2;font-weight:800}
 .xs small{color:#b35c00}
@@ -416,11 +418,16 @@ function viewCards(){
   <div class="sec"><span>Saat girmeniz gereken kartlar</span><span class="mut">${mine.length}</span></div>
   ${mine.length?mine.map(c=>fillBox(c,myUid())).join(''):`<div class="empty">Bekleyen kart yok 👍<br>Mesai yaptığınız gün \"Mesai kartı aç\" ile lokasyonu ve saatleri yazın.</div>`}
   ${myE.length?`<div class="sec"><span>Girdiklerim</span></div>${myE.map(e=>{const k=calc(e);return `<button class="ent" onclick="openEntry('${e.id}')"><div class="t"><b>📍 ${esc(locName(e))}</b><span class="mut">${shortDate(e.date)} · ${e.start}–${e.end}</span>${stTag(e)?`<div style="margin-top:4px">${stTag(e)}</div>`:''}</div><div class="hr" style="color:var(--warn)">${k.ot>0?fh(k.ot)+' s':'<span class="mut">mesai yok</span>'}</div></button>`}).join('')}`:''}`}
-function apprBox(){const P=pendingApprovals().sort((a,b)=>a.date<b.date?-1:1);if(!P.length)return '';
-  return `<div class="sec"><span>Onay bekleyenler</span><span class="mut">${P.length}</span></div>${P.map(e=>{const k=calc(e);return `<div class="kc" style="border-left-color:var(--warn)"><div class="kh"><div><b>👷 ${esc(e.name)}</b><div class="mut">📍 ${esc(locName(e))} · ${shortDate(e.date)}</div><div class="mut">${e.start}–${e.end}${e.note?' · 📝 '+esc(e.note):''}</div></div><div style="text-align:right;font-weight:800;color:var(--warn)">${k.ot>0?fh(k.ot)+' s':'—'}<div class="mut" style="font-weight:400">mesai</div></div></div>
-  <div class="g2" style="margin-top:10px"><button class="btn s" onclick="approve('${e.id}',true)">✓ Onayla</button><button class="btn r s" onclick="approve('${e.id}',false)">✕ Reddet</button></div></div>`}).join('')}`}
-function approve(id,ok){const e=db.entries.find(x=>x.id===id);if(!e)return;if(!ok&&!confirm(`${e.name} – ${trD(e.date)} kaydı reddedilsin mi?`))return;
-  e.st=ok?'':'r';e.approvedBy=myName();e.approvedAt=Date.now();save();render();toast(ok?'Onaylandı, tabloya eklendi':'Reddedildi')}
+function apprBox(){const P=pendingApprovals().sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:a.name.localeCompare(b.name,'tr'));if(!P.length)return '';
+  return `<div class="card ap"><div class="row"><b class="sp">Onay bekleyenler (${P.length})</b><label class="row mut" style="gap:6px"><input type="checkbox" onchange="document.querySelectorAll('.apc').forEach(x=>x.checked=this.checked)">Tümü</label></div>
+  <div class="xs" style="margin:10px 0 0"><table><thead><tr><th></th><th>Kişi</th><th>Yer</th><th>Tarih</th><th>Saat</th><th>Mesai</th></tr></thead><tbody>
+  ${P.map(e=>{const k=calc(e);return `<tr><td><input type="checkbox" class="apc" value="${e.id}"></td><td class="l">${esc(e.name)}</td><td class="l">${esc(locName(e))}</td><td>${trD(e.date).slice(0,5)}</td><td>${e.start}<br>${e.end}</td><td><b>${k.ot>0?fh(k.ot):'–'}</b></td></tr>`}).join('')}
+  </tbody></table></div>
+  <div class="g2" style="margin-top:12px"><button class="btn" onclick="approveSel(true)">✓ Onayla</button><button class="btn r" onclick="approveSel(false)">✕ Onaylama</button></div></div>`}
+function approveSel(ok){const ids=[...document.querySelectorAll('.apc:checked')].map(x=>x.value);if(!ids.length)return toast('Önce kutucuktan kayıt seçin');
+  if(!ok&&!confirm(`${ids.length} kayıt onaylanmayacak (reddedilecek). Emin misiniz?`))return;
+  const t=Date.now();for(const id of ids){const e=db.entries.find(x=>x.id===id);if(e){e.st=ok?'':'r';e.approvedBy=myName();e.approvedAt=t}}
+  save();render();toast(ok?`${ids.length} kayıt onaylandı, tabloya eklendi`:`${ids.length} kayıt reddedildi`)}
 function fillBox(c,u){const id=c.id+'_'+u.replace(/\W/g,'');const fut=c.date>ymd(new Date());
   return `<div class="kc"><div class="kh"><div><b>📍 ${esc(locName(c))}</b><div class="mut">${shortDate(c.date)}${fut?' · yaklaşan':''}</div>${c.note?`<div class="mut">📝 ${esc(c.note)}</div>`:''}</div></div>
   <div class="fb"><div><label class="f">Giriş</label><input type="time" id="s_${id}" value="${c.start||settings().ws}"></div><div><label class="f" style="color:var(--acc);font-weight:700">Çıkış saati</label><input type="time" id="e_${id}" value="" style="border-color:var(--acc)"></div></div>
