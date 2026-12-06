@@ -1,0 +1,74 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null; }
+    function memberDoc(g) { return /databases/$(database)/documents/groups/$(g)/members/$(request.auth.uid); }
+    function isMember(g) { return signedIn() && exists(memberDoc(g)); }
+    function isAdmin(g) { return isMember(g) && get(memberDoc(g)).data.role == 'admin'; }
+    function groupData(g) { return get(/databases/$(database)/documents/groups/$(g)).data; }
+
+    match /groups/{g} {
+      allow create: if signedIn() && request.resource.data.adminUid == request.auth.uid;
+      allow read: if isMember(g);
+      allow update, delete: if isAdmin(g);
+
+      match /members/{u} {
+        allow read: if isMember(g);
+        allow create: if signedIn() && u == request.auth.uid && (
+          (request.resource.data.role == 'admin' && groupData(g).adminUid == request.auth.uid) ||
+          (request.resource.data.role == 'user' && request.resource.data.code == groupData(g).code));
+        allow update: if isAdmin(g) ||
+          (signedIn() && u == request.auth.uid && request.resource.data.role == resource.data.role);
+        allow delete: if isAdmin(g) || (signedIn() && u == request.auth.uid);
+      }
+
+      match /{col}/{id} {
+        allow read: if isMember(g);
+        allow create: if isMember(g) && col in ['sites', 'items', 'logs', 'issues', 'files', 'vault', 'ips', 'targets']
+          && (col != 'logs' || isAdmin(g) || request.resource.data.get('pending', false) == true || request.resource.data.delta == 0);
+        allow update: if isMember(g) && col in ['sites', 'items', 'logs', 'issues', 'files', 'vault', 'ips', 'targets']
+          && (col != 'vault' || id != 'meta' || isAdmin(g))
+          && (col != 'logs' || isAdmin(g));
+        allow delete: if isMember(g) && (col in ['issues', 'files', 'ips'] || isAdmin(g)
+          || (col == 'logs' && resource.data.get('pending', false) == true && resource.data.get('uid', '') == request.auth.uid));
+      }
+    }
+
+    // ---------- MESAİ TAKİP ----------
+    function mMemberDoc(g) { return /databases/$(database)/documents/mesaiGroups/$(g)/members/$(request.auth.uid); }
+    function mIsMember(g) { return signedIn() && exists(mMemberDoc(g)); }
+    function mIsAdmin(g) { return mIsMember(g) && get(mMemberDoc(g)).data.role == 'admin'; }
+    function mGroupData(g) { return get(/databases/$(database)/documents/mesaiGroups/$(g)).data; }
+
+    match /mesaiGroups/{g} {
+      allow create: if signedIn() && request.resource.data.adminUid == request.auth.uid;
+      allow read: if mIsMember(g);
+      allow update, delete: if mIsAdmin(g);
+
+      match /members/{u} {
+        allow read: if mIsMember(g);
+        allow create: if signedIn() && u == request.auth.uid && (
+          (request.resource.data.role == 'admin' && mGroupData(g).adminUid == request.auth.uid) ||
+          (request.resource.data.role == 'user' && request.resource.data.code == mGroupData(g).code));
+        allow update: if mIsAdmin(g) ||
+          (signedIn() && u == request.auth.uid && request.resource.data.role == resource.data.role);
+        allow delete: if mIsAdmin(g) || (signedIn() && u == request.auth.uid);
+      }
+
+      // Şantiye / lokasyonları yalnızca admin tanımlar
+      match /locations/{id} {
+        allow read: if mIsMember(g);
+        allow write: if mIsAdmin(g);
+      }
+
+      // Mesai kayıtları: herkes kendi adına, admin herkes adına girer
+      match /entries/{id} {
+        allow read: if mIsMember(g);
+        allow create: if mIsMember(g) && (mIsAdmin(g) || request.resource.data.uid == request.auth.uid);
+        allow update: if mIsAdmin(g) ||
+          (mIsMember(g) && resource.data.uid == request.auth.uid && request.resource.data.uid == request.auth.uid);
+        allow delete: if mIsAdmin(g) || (mIsMember(g) && resource.data.uid == request.auth.uid);
+      }
+    }
+  }
+}

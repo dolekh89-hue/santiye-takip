@@ -1,0 +1,387 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,maximum-scale=1">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Mesai Takip">
+<meta name="theme-color" content="#0f1420">
+<title>Mesai Takip</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-180.png">
+<style>
+:root{--on:#111;--bg:#0f1420;--card:#161d2c;--card2:#1d2535;--line:#252e42;--tx:#e8ecf4;--mut:#9aa6bd;--ok:#3ddc97;--acc:#4da3ff;--warn:#ffb020;--bad:#ff5d5d;--safe-b:env(safe-area-inset-bottom);--safe-t:env(safe-area-inset-top)}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html,body{background:var(--bg);color:var(--tx);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Helvetica Neue",Arial,sans-serif;font-size:15px}
+body{padding-top:var(--safe-t);padding-bottom:calc(90px + var(--safe-b));min-height:100vh}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
+input,textarea,select{font:inherit;color:var(--tx);background:var(--card2);border:1px solid var(--line);border-radius:12px;padding:11px 13px;width:100%;font-size:16px;outline:none;min-height:46px}
+input:focus,textarea:focus,select:focus{border-color:var(--acc)}
+input[type=checkbox]{width:22px;height:22px;min-height:0;accent-color:var(--acc)}
+label.f{display:block;font-size:12px;color:var(--mut);margin:10px 0 5px}
+.top{display:flex;justify-content:space-between;align-items:center;padding:14px 16px 6px;gap:10px}
+.top h1{font-size:23px;font-weight:800}
+.chip{background:var(--card2);border-radius:12px;padding:6px 10px;font-size:12px;color:var(--mut);white-space:nowrap;display:inline-flex;align-items:center;gap:6px}
+.chip i{width:8px;height:8px;border-radius:50%;display:inline-block;background:var(--mut)}
+.card{margin:10px 16px;background:var(--card);border-radius:18px;padding:14px}
+.mut{color:var(--mut);font-size:13px}
+.row{display:flex;align-items:center;gap:8px}
+.sp{flex:1}
+.btn{background:var(--acc);color:#061223;font-weight:700;border-radius:12px;padding:12px 16px;text-align:center}
+.btn.g{background:var(--card2);color:var(--tx);font-weight:600}
+.btn.r{background:transparent;color:var(--bad);box-shadow:inset 0 0 0 1.5px var(--bad)}
+.btn.s{padding:8px 12px;font-size:13px;border-radius:10px}
+.btn.w{width:100%;display:block;margin-top:10px}
+.ibtn{width:40px;height:40px;border-radius:12px;background:var(--card2);display:grid;place-items:center;font-size:18px;flex:none}
+.mnav{display:flex;align-items:center;justify-content:space-between;padding:4px 16px}
+.mnav b{font-size:18px}
+.chips{display:flex;gap:8px;padding:6px 16px;overflow-x:auto;scrollbar-width:none}
+.chips::-webkit-scrollbar{display:none}
+.chips button{padding:8px 13px;border-radius:20px;background:var(--card2);font-size:13px;white-space:nowrap;color:var(--mut)}
+.chips .on{background:var(--acc);color:#061223;font-weight:700}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:8px 16px}
+.stats div{background:var(--card);border-radius:14px;padding:10px 12px}
+.stats b{display:block;font-size:22px;font-weight:800}
+.stats small{color:var(--mut);font-size:12px}
+.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;padding:4px 12px}
+.cal .wd{font-size:11px;color:var(--mut);text-align:center;padding:4px 0}
+.cal .d{background:var(--card);border-radius:10px;min-height:58px;padding:5px 4px;display:flex;flex-direction:column;align-items:center;gap:2px;position:relative}
+.cal .d.x{background:transparent}
+.cal .d .n{font-size:13px;font-weight:600}
+.cal .d.we .n{color:var(--warn)}
+.cal .d.today .n{background:var(--acc);color:#061223;border-radius:8px;padding:0 6px}
+.cal .d.sel{box-shadow:inset 0 0 0 2px var(--acc)}
+.cal .d .h{font-size:12px;font-weight:700;color:var(--ok)}
+.cal .d .o{font-size:10px;font-weight:700;color:var(--warn)}
+.ent{display:flex;gap:10px;align-items:center;margin:8px 16px;background:var(--card);border-radius:14px;padding:12px 14px;width:calc(100% - 32px);text-align:left}
+.ent .t{flex:1;min-width:0}
+.ent .t b{display:block;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ent .hr{text-align:right;font-weight:800;font-size:17px}
+.ent .hr small{display:block;font-size:11px;color:var(--warn);font-weight:700}
+.sec{padding:14px 18px 2px;font-size:13px;font-weight:700;color:var(--acc);display:flex;justify-content:space-between;align-items:center}
+.fab{position:fixed;right:18px;bottom:calc(84px + var(--safe-b));background:var(--acc);color:#061223;font-weight:800;border-radius:28px;padding:15px 20px;font-size:16px;box-shadow:0 8px 24px #0008;z-index:5}
+.nav{position:fixed;left:0;right:0;bottom:0;background:#0b0f19ee;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border-top:1px solid var(--line);display:flex;padding:6px 6px calc(6px + var(--safe-b));z-index:6}
+.nav button{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:11px;color:var(--mut);padding:6px 0}
+.nav button span{font-size:21px}
+.nav .on{color:var(--acc);font-weight:700}
+.tw{overflow-x:auto;margin:6px 16px 12px;border-radius:12px;background:var(--card)}
+table.mt{border-collapse:collapse;font-size:12px;min-width:100%}
+table.mt th,table.mt td{border:1px solid var(--line);padding:5px 6px;text-align:center;white-space:nowrap}
+table.mt th{background:var(--card2);color:var(--mut);font-weight:600;position:sticky;top:0}
+table.mt td.nm,table.mt th.nm{text-align:left;position:sticky;left:0;background:var(--card2);z-index:1;max-width:130px;overflow:hidden;text-overflow:ellipsis}
+table.mt td.we,table.mt th.we{background:#1f2433}
+table.mt td.ot{color:var(--warn);font-weight:700}
+table.mt td.tot{font-weight:800}
+table.mt tr.sum td{background:var(--card2);font-weight:800}
+.list .li{display:flex;align-items:center;gap:8px;padding:10px 0;border-bottom:1px solid var(--line)}
+.list .li:last-child{border-bottom:0}
+.list .li span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis}
+.tag{font-size:11px;border-radius:8px;padding:2px 7px;background:var(--card2);color:var(--mut)}
+.tag.a{background:#4da3ff33;color:var(--acc)}
+.calc{display:flex;justify-content:space-around;background:var(--card2);border-radius:12px;padding:10px;margin-top:12px;text-align:center}
+.calc b{display:block;font-size:20px}
+.calc small{font-size:11px;color:var(--mut)}
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.g3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
+.shade{position:fixed;inset:0;background:#0009;z-index:20;display:flex;align-items:flex-end;justify-content:center}
+.sheet{background:var(--card);width:100%;max-width:560px;max-height:92vh;overflow:auto;border-radius:20px 20px 0 0;padding:16px 16px calc(18px + var(--safe-b))}
+.sheet h2{font-size:18px;margin-bottom:6px;display:flex;justify-content:space-between;align-items:center}
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(150px + var(--safe-b));background:#000d;padding:10px 16px;border-radius:12px;font-size:14px;z-index:40;max-width:90%;text-align:center}
+.empty{text-align:center;color:var(--mut);padding:26px 20px;font-size:14px}
+.code{font-family:ui-monospace,Menlo,Consolas,monospace;background:var(--card2);border-radius:10px;padding:10px;word-break:break-all;font-size:14px;user-select:all}
+.pt{display:none}
+@media (min-width:700px){body{max-width:900px;margin:0 auto}.cal .d{min-height:72px}}
+@media print{
+  body{background:#fff;color:#000;padding:0;max-width:none}
+  .nav,.fab,.noprint,.top .chip{display:none!important}
+  .pt{display:block;font-size:16px;font-weight:700;margin:8px 0}
+  .card,.tw{background:#fff;margin:6px 0;padding:0}
+  table.mt th,table.mt td{border:1px solid #999;color:#000;background:#fff!important;position:static}
+  table.mt td.ot{color:#b35c00}
+  .sec{color:#000}
+}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script>window.FB_CONFIG={apiKey:"AIzaSyB85od92jnUxEmgoIFoAh2R1fEpdKMuivM",authDomain:"santiye-takip-d9960.firebaseapp.com",projectId:"santiye-takip-d9960",storageBucket:"santiye-takip-d9960.firebasestorage.app",messagingSenderId:"276200485184",appId:"1:276200485184:web:ef54e73c37eba81ef98aa5"};</script>
+<script type="module" src="cloud.js"></script>
+<script>
+'use strict';
+const KEY='mesai-db',PREF='mesai-pref';
+const AYLAR=['Ocak','Şubat','Mart','Nisan','Mayıs','Haziran','Temmuz','Ağustos','Eylül','Ekim','Kasım','Aralık'];
+const GUN=['Pzt','Sal','Çar','Per','Cum','Cmt','Paz'];
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
+const pad=n=>String(n).padStart(2,'0');
+const ymd=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+const pd=s=>{const[y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d)};
+const dow=s=>(pd(s).getDay()+6)%7; // 0=Pzt … 6=Paz
+const fh=h=>{if(!h)return '0';const r=Math.round(h*100)/100;return String(r).replace('.',',')};
+const trDate=s=>{const d=pd(s);return `${d.getDate()} ${AYLAR[d.getMonth()]} ${d.getFullYear()}, ${['Pazar','Pazartesi','Salı','Çarşamba','Perşembe','Cuma','Cumartesi'][d.getDay()]}`};
+
+// ---------- Veri ----------
+function load(){try{const d=JSON.parse(localStorage.getItem(KEY));if(d&&d.entries)return d}catch(e){}return{me:'',locations:[],entries:[],settings:{normal:9,sundayOT:true}}}
+let db=load();db.settings=db.settings||{normal:9,sundayOT:true};
+let pref={};try{pref=JSON.parse(localStorage.getItem(PREF))||{}}catch(e){}
+const savePref=()=>localStorage.setItem(PREF,JSON.stringify(pref));
+function save(){localStorage.setItem(KEY,JSON.stringify(db));window.CLOUD&&window.CLOUD.push&&window.CLOUD.push(db)}
+
+const C=()=>window.CLOUD||{};
+const inGroup=()=>!!(C().active);
+const isAdmin=()=>!inGroup()||C().role==='admin';
+const myUid=()=>inGroup()?C().uid:'local';
+const myName=()=>db.me||'Ben';
+function settings(){const c=C();if(c.active&&c.group)return{normal:c.group.normal??9,sundayOT:c.group.sundayOT??true};return db.settings}
+const canEdit=e=>isAdmin()||e.uid===myUid();
+const locName=id=>(db.locations.find(l=>l.id===id)||{}).name||'(silinmiş lokasyon)';
+const activeLocs=()=>db.locations.filter(l=>l.active!==false);
+
+function calc(e){
+  const tm=s=>{if(!s)return null;const[h,m]=s.split(':').map(Number);return h*60+m};
+  let a=tm(e.start),b=tm(e.end);if(a==null||b==null)return{h:0,ot:0,n:0};
+  if(b<=a)b+=1440; // gece vardiyası
+  const min=Math.max(0,b-a-(+e.brk||0));const h=min/60;
+  const ot=e.holiday?h:Math.max(0,h-(+settings().normal||0));
+  return{h,ot,n:h-ot}}
+
+// Kullanıcı yalnızca kendi kayıtlarını görür; admin herkesi görür
+function visible(){return isAdmin()?db.entries:db.entries.filter(e=>e.uid===myUid())}
+function filtered(){
+  let L=visible();
+  if(ui.loc)L=L.filter(e=>e.locId===ui.loc);
+  if(isAdmin()&&ui.who)L=L.filter(e=>(e.uid||'')+'|'+e.name===ui.who);
+  return L}
+
+// ---------- Arayüz durumu ----------
+const now=new Date();
+const ui={tab:'cal',y:now.getFullYear(),m:now.getMonth(),sel:ymd(now),loc:'',who:''};
+
+function toast(m){const t=document.createElement('div');t.className='toast';t.textContent=m;document.body.appendChild(t);setTimeout(()=>t.remove(),2600)}
+window.toast=toast;
+
+function statusChip(){
+  const c=C();
+  if(!c.active)return `<span class="chip"><i></i>Yalnızca bu cihaz</span>`;
+  const m={live:['var(--ok)','Eşitlendi'],pending:['var(--warn)','Gönderiliyor…'],offline:['var(--bad)','Çevrimdışı · cihazda'],connecting:['var(--acc)','Bağlanıyor…']}[c.status]||['var(--mut)',c.status];
+  return `<span class="chip"><i style="background:${m[0]}"></i>${m[1]}</span>`}
+
+function render(){
+  const app=$('#app');
+  const head=`<div class="top"><h1>${ui.tab==='cal'?'Mesai Takip':ui.tab==='tab'?'Mesai Tablosu':'Ayarlar'}</h1>${statusChip()}</div>`;
+  const body=ui.tab==='cal'?viewCal():ui.tab==='tab'?viewTable():viewSet();
+  const nav=`<div class="nav">
+    <button class="${ui.tab==='cal'?'on':''}" onclick="go('cal')"><span>📅</span>Takvim</button>
+    <button class="${ui.tab==='tab'?'on':''}" onclick="go('tab')"><span>📊</span>Tablo</button>
+    <button class="${ui.tab==='set'?'on':''}" onclick="go('set')"><span>⚙️</span>Ayarlar</button></div>`;
+  app.innerHTML=head+body+nav+(ui.tab==='cal'?`<button class="fab" onclick="openEntry()">＋ Mesai</button>`:'');
+}
+function go(t){ui.tab=t;render();scrollTo(0,0)}
+function mon(d){ui.m+=d;if(ui.m<0){ui.m=11;ui.y--}if(ui.m>11){ui.m=0;ui.y++}render()}
+function monNav(){return `<div class="mnav noprint"><button class="ibtn" onclick="mon(-1)">‹</button><b>${AYLAR[ui.m]} ${ui.y}</b><button class="ibtn" onclick="mon(1)">›</button></div>`}
+function locChips(){
+  if(!db.locations.length)return '';
+  return `<div class="chips noprint"><button class="${!ui.loc?'on':''}" onclick="ui.loc='';render()">Tüm lokasyonlar</button>${db.locations.map(l=>`<button class="${ui.loc===l.id?'on':''}" onclick="ui.loc='${l.id}';render()">${esc(l.name)}</button>`).join('')}</div>`}
+function people(){ // admin için kişi listesi (üyeler + kayıtlardaki isimler)
+  const m=new Map();
+  for(const x of (C().members||[]))m.set(x.uid+'|'+x.name,x.name);
+  for(const e of db.entries)m.set((e.uid||'')+'|'+e.name,e.name);
+  return [...m].sort((a,b)=>a[1].localeCompare(b[1],'tr'))}
+function whoSelect(){
+  if(!isAdmin())return '';
+  const P=people();if(P.length<2&&!ui.who)return '';
+  return `<div style="padding:4px 16px" class="noprint"><select onchange="ui.who=this.value;render()"><option value="">Tüm çalışanlar</option>${P.map(([k,n])=>`<option value="${esc(k)}" ${ui.who===k?'selected':''}>${esc(n)}</option>`).join('')}</select></div>`}
+
+// ---------- Takvim ----------
+function viewCal(){
+  const pre=`${ui.y}-${pad(ui.m+1)}-`;
+  const L=filtered().filter(e=>e.date.startsWith(pre));
+  const byDay={};let H=0,O=0;const days=new Set();
+  for(const e of L){const c=calc(e);(byDay[e.date]=byDay[e.date]||{h:0,ot:0});byDay[e.date].h+=c.h;byDay[e.date].ot+=c.ot;H+=c.h;O+=c.ot;days.add(e.date)}
+  const first=new Date(ui.y,ui.m,1),n=new Date(ui.y,ui.m+1,0).getDate(),off=(first.getDay()+6)%7,today=ymd(new Date());
+  let cells=GUN.map(g=>`<div class="wd">${g}</div>`).join('');
+  for(let i=0;i<off;i++)cells+=`<div class="d x"></div>`;
+  for(let d=1;d<=n;d++){const s=pre+pad(d),b=byDay[s],w=dow(s)>=5;
+    cells+=`<button class="d ${w?'we':''} ${s===today?'today':''} ${s===ui.sel?'sel':''}" onclick="ui.sel='${s}';render()"><span class="n">${d}</span>${b?`<span class="h">${fh(b.h)}s</span>${b.ot>0?`<span class="o">+${fh(b.ot)}</span>`:''}`:''}</button>`}
+  const dayL=filtered().filter(e=>e.date===ui.sel);
+  const noLoc=!db.locations.length?`<div class="card"><b>Başlamak için bir şantiye / lokasyon ekleyin</b><div class="mut" style="margin:4px 0 8px">${isAdmin()?'Mesai kayıtları lokasyonlara göre tutulur.':'Admin henüz lokasyon eklemedi.'}</div>${isAdmin()?`<button class="btn s" onclick="addLoc()">＋ Lokasyon ekle</button>`:''}</div>`:'';
+  return `${noLoc}${monNav()}
+  <div class="stats"><div><b>${fh(H)}</b><small>Toplam saat</small></div><div><b style="color:var(--warn)">${fh(O)}</b><small>Fazla mesai</small></div><div><b>${days.size}</b><small>Çalışılan gün</small></div></div>
+  ${locChips()}${whoSelect()}
+  <div class="cal">${cells}</div>
+  <div class="sec"><span>${trDate(ui.sel)}</span><button class="btn s g" onclick="openEntry()">＋ Ekle</button></div>
+  ${dayL.length?dayL.map(entRow).join(''):`<div class="empty">Bu gün için kayıt yok.</div>`}`}
+function entRow(e){const c=calc(e);
+  return `<button class="ent" onclick="openEntry('${e.id}')"><div class="t"><b>${esc(e.name)}</b><span class="mut">📍 ${esc(locName(e.locId))} · ${e.start}–${e.end}${+e.brk?` · mola ${e.brk} dk`:''}${e.holiday?' · tatil':''}</span>${e.note?`<div class="mut">📝 ${esc(e.note)}</div>`:''}</div><div class="hr">${fh(c.h)} s${c.ot>0?`<small>+${fh(c.ot)} fazla</small>`:''}</div></button>`}
+
+// ---------- Kayıt formu ----------
+let sheetClose=null;
+function sheet(html){closeSheet();const s=document.createElement('div');s.className='shade';s.innerHTML=`<div class="sheet">${html}</div>`;s.addEventListener('click',ev=>{if(ev.target===s)closeSheet()});document.body.appendChild(s);sheetClose=()=>s.remove()}
+function closeSheet(){sheetClose&&sheetClose();sheetClose=null}
+
+function openEntry(id){
+  const e=id?db.entries.find(x=>x.id===id):null;
+  const locs=activeLocs();
+  if(!locs.length&&!(e)){if(isAdmin()){toast('Önce bir lokasyon ekleyin');addLoc()}else toast('Admin henüz lokasyon eklemedi');return}
+  const ro=e&&!canEdit(e);
+  const v=e||{date:ui.sel,locId:ui.loc||pref.loc||locs[0].id,start:pref.start||'08:00',end:pref.end||'18:00',brk:pref.brk??60,name:myName(),uid:myUid(),note:''};
+  if(!e)v.holiday=settings().sundayOT&&dow(v.date)===6;
+  const locOpts=[...locs,...(e&&!locs.find(l=>l.id===e.locId)?[{id:e.locId,name:locName(e.locId)}]:[])].map(l=>`<option value="${l.id}" ${l.id===v.locId?'selected':''}>${esc(l.name)}</option>`).join('');
+  let who;
+  if(isAdmin()&&inGroup()){
+    const mem=C().members||[];const key=(v.uid||'')+'|'+v.name;
+    const known=mem.some(m=>m.uid+'|'+m.name===key||m.uid===v.uid);
+    who=`<label class="f">Çalışan</label><select id="fWho" onchange="$('#fName').style.display=this.value==='_'?'block':'none'">${mem.map(m=>`<option value="${m.uid}" ${m.uid===v.uid?'selected':''}>${esc(m.name)}${m.uid===C().uid?' (ben)':''}</option>`).join('')}<option value="_" ${!known?'selected':''}>Diğer (isim yaz)…</option></select>
+    <input id="fName" list="names" placeholder="Çalışan adı" value="${!known?esc(v.name):''}" style="margin-top:6px;display:${!known?'block':'none'}">`}
+  else if(isAdmin()){who=`<label class="f">Çalışan</label><input id="fName" list="names" value="${esc(v.name)}" placeholder="Çalışan adı">`}
+  else who=`<label class="f">Çalışan</label><input value="${esc(v.name)}" disabled>`;
+  const names=[...new Set(db.entries.map(x=>x.name))].map(n=>`<option value="${esc(n)}">`).join('');
+  sheet(`<h2>${e?(ro?'Mesai kaydı':'Mesaiyi düzenle'):'Mesai ekle'}<button class="ibtn" onclick="closeSheet()">✕</button></h2>
+  <fieldset ${ro?'disabled':''} style="border:0">
+  <label class="f">Şantiye / Lokasyon</label><select id="fLoc">${locOpts}</select>
+  ${who}<datalist id="names">${names}</datalist>
+  <label class="f">Tarih</label><input type="date" id="fDate" value="${v.date}" onchange="if(!${!!e})$('#fHol').checked=settings().sundayOT&&dow(this.value)===6;upd()">
+  <div class="g3"><div><label class="f">Başlangıç</label><input type="time" id="fS" value="${v.start}" oninput="upd()"></div><div><label class="f">Bitiş</label><input type="time" id="fE" value="${v.end}" oninput="upd()"></div><div><label class="f">Mola (dk)</label><input type="number" inputmode="numeric" id="fB" value="${+v.brk||0}" min="0" step="5" oninput="upd()"></div></div>
+  <label class="row" style="margin-top:12px"><input type="checkbox" id="fHol" ${v.holiday?'checked':''} onchange="upd()"><span>Pazar / resmi tatil <span class="mut">(tüm saatler fazla mesai)</span></span></label>
+  <label class="f">Not</label><input id="fNote" value="${esc(v.note)}" placeholder="İsteğe bağlı">
+  </fieldset>
+  <div class="calc" id="fCalc"></div>
+  ${ro?'':`<button class="btn w" onclick="saveEntry('${id||''}')">Kaydet</button>`}
+  ${e&&!ro?`<div class="g2"><button class="btn g w" onclick="dupEntry('${id}')">Ertesi güne kopyala</button><button class="btn r w" onclick="delEntry('${id}')">Sil</button></div>`:''}
+  ${e?`<div class="mut" style="margin-top:10px">Giren: ${esc(e.by||e.name)}${e.updated?' · '+new Date(e.updated).toLocaleString('tr-TR'):''}</div>`:''}`);
+  upd()}
+function formVal(){return{start:$('#fS').value,end:$('#fE').value,brk:+$('#fB').value||0,holiday:$('#fHol').checked}}
+function upd(){const c=calc(formVal());$('#fCalc').innerHTML=`<div><b>${fh(c.h)}</b><small>Toplam saat</small></div><div><b>${fh(c.n)}</b><small>Normal</small></div><div><b style="color:var(--warn)">${fh(c.ot)}</b><small>Fazla mesai</small></div>`}
+function saveEntry(id){
+  const f=formVal();const date=$('#fDate').value,locId=$('#fLoc').value;
+  if(!date||!f.start||!f.end)return toast('Tarih ve saatleri girin');
+  let euid=myUid(),name=myName();
+  if(isAdmin()){
+    const w=$('#fWho');
+    if(w&&w.value!=='_'){euid=w.value;name=(C().members.find(m=>m.uid===euid)||{}).name||name}
+    else{name=$('#fName').value.trim();if(!name)return toast('Çalışan adını yazın');euid=inGroup()?'':'local';
+      if(!inGroup()&&name!==myName())euid='';}
+  }
+  const t=Date.now();
+  const rec={locId,uid:euid,name,date,...f,note:$('#fNote').value.trim(),by:myName(),updated:t};
+  if(id){const e=db.entries.find(x=>x.id===id);Object.assign(e,rec)}
+  else db.entries.push({id:uid(),t,...rec});
+  pref.loc=locId;pref.start=f.start;pref.end=f.end;pref.brk=f.brk;savePref();
+  db.entries.sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:(a.start<b.start?-1:1));
+  save();closeSheet();ui.sel=date;const d=pd(date);ui.y=d.getFullYear();ui.m=d.getMonth();render();toast(inGroup()?(navigator.onLine?'Kaydedildi ve gönderildi':'Cihaza kaydedildi · internet gelince gönderilecek'):'Kaydedildi')}
+function delEntry(id){if(!confirm('Bu mesai kaydı silinsin mi?'))return;db.entries=db.entries.filter(e=>e.id!==id);save();closeSheet();render();toast('Silindi')}
+function dupEntry(id){const e=db.entries.find(x=>x.id===id);const d=pd(e.date);d.setDate(d.getDate()+1);const n={...e,id:uid(),date:ymd(d),t:Date.now(),updated:Date.now(),by:myName(),holiday:settings().sundayOT&&dow(ymd(d))===6};db.entries.push(n);save();closeSheet();ui.sel=n.date;ui.y=d.getFullYear();ui.m=d.getMonth();render();toast('Ertesi güne kopyalandı')}
+
+// ---------- Tablo ----------
+function matrix(locId){
+  const pre=`${ui.y}-${pad(ui.m+1)}-`,n=new Date(ui.y,ui.m+1,0).getDate();
+  const L=filtered().filter(e=>e.date.startsWith(pre)&&(!locId||e.locId===locId));
+  const rows=new Map();
+  for(const e of L){const k=(e.uid||'')+'|'+e.name;if(!rows.has(k))rows.set(k,{name:e.name,d:{},h:0,ot:0,n:0,days:new Set()});const r=rows.get(k),c=calc(e),day=+e.date.slice(8);
+    r.d[day]=r.d[day]||{h:0,ot:0};r.d[day].h+=c.h;r.d[day].ot+=c.ot;r.h+=c.h;r.ot+=c.ot;r.n+=c.n;r.days.add(day)}
+  return{n,rows:[...rows.values()].sort((a,b)=>a.name.localeCompare(b.name,'tr'))}}
+function viewTable(){
+  const locs=ui.loc?db.locations.filter(l=>l.id===ui.loc):db.locations;
+  let out='';
+  const sel=`<div style="padding:4px 16px" class="noprint"><select onchange="ui.loc=this.value;render()"><option value="">Tüm lokasyonlar</option>${db.locations.map(l=>`<option value="${l.id}" ${ui.loc===l.id?'selected':''}>${esc(l.name)}${l.active===false?' (pasif)':''}</option>`).join('')}</select></div>`;
+  for(const l of locs){
+    const{n,rows}=matrix(l.id);if(!rows.length)continue;
+    let th=`<th class="nm">Çalışan</th>`;for(let d=1;d<=n;d++){const w=dow(`${ui.y}-${pad(ui.m+1)}-${pad(d)}`)>=5;th+=`<th class="${w?'we':''}">${d}<br><small>${GUN[dow(`${ui.y}-${pad(ui.m+1)}-${pad(d)}`)]}</small></th>`}
+    th+=`<th>Gün</th><th>Normal</th><th>Fazla</th><th>Toplam</th>`;
+    const T={h:0,ot:0,n:0,days:0};
+    const tr=rows.map(r=>{T.h+=r.h;T.ot+=r.ot;T.n+=r.n;T.days+=r.days.size;let s=`<td class="nm">${esc(r.name)}</td>`;for(let d=1;d<=n;d++){const x=r.d[d],w=dow(`${ui.y}-${pad(ui.m+1)}-${pad(d)}`)>=5;s+=`<td class="${w?'we':''} ${x&&x.ot>0?'ot':''}">${x?fh(x.h):''}</td>`}
+      return `<tr>${s}<td>${r.days.size}</td><td>${fh(r.n)}</td><td class="ot">${fh(r.ot)}</td><td class="tot">${fh(r.h)}</td></tr>`}).join('');
+    const sum=rows.length>1?`<tr class="sum"><td class="nm">TOPLAM</td>${Array.from({length:n},(_,i)=>{const t=rows.reduce((a,r)=>a+(r.d[i+1]?r.d[i+1].h:0),0);return `<td>${t?fh(t):''}</td>`}).join('')}<td>${T.days}</td><td>${fh(T.n)}</td><td>${fh(T.ot)}</td><td>${fh(T.h)}</td></tr>`:'';
+    out+=`<div class="sec"><span>📍 ${esc(l.name)}</span><span class="mut">${rows.length} kişi · ${fh(T.h)} s · <span style="color:var(--warn)">+${fh(T.ot)}</span></span></div><div class="tw"><table class="mt"><thead><tr>${th}</tr></thead><tbody>${tr}${sum}</tbody></table></div>`}
+  return `${monNav()}<div class="pt">Mesai Tablosu – ${AYLAR[ui.m]} ${ui.y}</div>${sel}${whoSelect()}
+  ${out||`<div class="empty">${AYLAR[ui.m]} ${ui.y} için kayıt yok.</div>`}
+  ${out?`<div class="card noprint"><b>Dışa aktar</b><div class="mut" style="margin:4px 0 6px">Excel'de açılabilir dosyalar (normal mesai sınırı: ${fh(settings().normal)} saat/gün)</div>
+  <div class="g2"><button class="btn g s" onclick="exportCSV('ozet')">📊 Özet tablo (Excel)</button><button class="btn g s" onclick="exportCSV('detay')">📋 Detaylı liste (Excel)</button></div>
+  <button class="btn g s w" onclick="window.print()">🖨️ Yazdır / PDF</button></div>`:''}`}
+function download(name,text,type){const b=new Blob([text],{type});const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},500)}
+function exportCSV(kind){
+  const q=v=>{v=String(v??'');return /[;"\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
+  const lines=[];const per=`${ui.y}-${pad(ui.m+1)}`;
+  const locs=ui.loc?db.locations.filter(l=>l.id===ui.loc):db.locations;
+  if(kind==='ozet'){
+    for(const l of locs){const{n,rows}=matrix(l.id);if(!rows.length)continue;
+      lines.push(q(`${l.name} – ${AYLAR[ui.m]} ${ui.y}`));
+      const h=['Çalışan'];for(let d=1;d<=n;d++)h.push(d);h.push('Gün','Normal saat','Fazla mesai','Toplam saat');lines.push(h.map(q).join(';'));
+      for(const r of rows){const c=[r.name];for(let d=1;d<=n;d++)c.push(r.d[d]?fh(r.d[d].h):'');c.push(r.days.size,fh(r.n),fh(r.ot),fh(r.h));lines.push(c.map(q).join(';'))}
+      lines.push('')}
+  }else{
+    lines.push(['Tarih','Gün','Lokasyon','Çalışan','Başlangıç','Bitiş','Mola (dk)','Tatil','Normal saat','Fazla mesai','Toplam saat','Not','Giren'].join(';'));
+    for(const e of filtered().filter(e=>e.date.startsWith(per)&&(!ui.loc||e.locId===ui.loc))){const c=calc(e);
+      lines.push([e.date.split('-').reverse().join('.'),GUN[dow(e.date)],locName(e.locId),e.name,e.start,e.end,+e.brk||0,e.holiday?'Evet':'',fh(c.n),fh(c.ot),fh(c.h),e.note,e.by].map(q).join(';'))}
+  }
+  download(`mesai-${kind}-${per}.csv`,'﻿'+lines.join('\r\n'),'text/csv;charset=utf-8');toast('Dosya indirildi')}
+
+// ---------- Ayarlar ----------
+function viewSet(){
+  const c=C(),s=settings();
+  let grp;
+  if(!c.available)grp=`<div class="mut">${c.error?'Çevrimiçi bağlantı kurulamadı. İnternete bağlanıp uygulamayı yeniden açın.':'Bağlanıyor…'}</div>`;
+  else if(!c.active)grp=`<div class="mut" style="margin-bottom:8px">Şu an veriler yalnızca bu cihazda. Bir grup kurarak çalışanlarınızın girdiği mesaileri anlık olarak görebilirsiniz. İnternet yokken girilen kayıtlar cihazda bekler, bağlantı gelince otomatik gönderilir.</div>
+    <div class="g2"><button class="btn s" onclick="createGroup()">Grup kur (admin)</button><button class="btn g s" onclick="joinGroup()">Gruba katıl</button></div>`;
+  else{const adm=c.role==='admin';
+    grp=`<div class="row"><b class="sp">${esc(c.group?c.group.name:'…')}</b><span class="tag ${adm?'a':''}">${adm?'Admin':'Kullanıcı'}</span></div>
+    ${adm?`<label class="f">Davet kodu (çalışanlara gönderin)</label><div class="code">${esc(c.inviteCode())}</div>
+    <div class="g2" style="margin-top:8px"><button class="btn s" onclick="share()">Davet linki paylaş</button><button class="btn g s" onclick="CLOUD.newCode();toast('Yeni kod oluşturuldu, eski kod geçersiz')">Kodu yenile</button></div>`:''}
+    <label class="f">Üyeler (${c.members.length})</label><div class="list">${c.members.map(m=>`<div class="li"><span>${esc(m.name)}${m.uid===c.uid?' <span class="mut">(ben)</span>':''}</span><span class="tag ${m.role==='admin'?'a':''}">${m.role==='admin'?'Admin':'Kullanıcı'}</span>${adm&&m.uid!==c.uid?`<button class="btn g s" onclick="CLOUD.setRole('${m.uid}','${m.role==='admin'?'user':'admin'}')">${m.role==='admin'?'Yetkiyi al':'Admin yap'}</button><button class="btn r s" onclick="if(confirm('Üye gruptan çıkarılsın mı?'))CLOUD.remove('${m.uid}')">✕</button>`:''}</div>`).join('')}</div>
+    <button class="btn r s w" onclick="if(confirm('Gruptan ayrılmak istiyor musunuz?'))CLOUD.leave()">Gruptan ayrıl</button>`}
+  return `<div class="card"><b>Adınız</b><div class="row" style="margin-top:8px"><input id="sName" value="${esc(db.me)}" placeholder="Ad Soyad"><button class="btn s" onclick="setName()">Kaydet</button></div></div>
+  <div class="card"><b>Çevrimiçi grup</b><div style="margin-top:8px">${grp}</div></div>
+  <div class="card"><div class="row"><b class="sp">Şantiyeler / Lokasyonlar</b>${isAdmin()?`<button class="btn s" onclick="addLoc()">＋ Ekle</button>`:''}</div>
+    <div class="list" style="margin-top:6px">${db.locations.length?db.locations.map(l=>{const cnt=visible().filter(e=>e.locId===l.id).length;return `<div class="li"><span>📍 ${esc(l.name)} <span class="mut">· ${cnt} kayıt${l.active===false?' · pasif':''}</span></span>${isAdmin()?`<button class="btn g s" onclick="editLoc('${l.id}')">Düzenle</button>`:''}</div>`}).join(''):`<div class="mut">Henüz lokasyon yok.</div>`}</div></div>
+  <div class="card"><b>Mesai hesabı</b>
+    <label class="f">Günlük normal çalışma (saat) – üstü fazla mesai sayılır</label><input type="number" inputmode="decimal" step="0.5" min="0" id="sNorm" value="${s.normal}" ${isAdmin()?'':'disabled'}>
+    <label class="row" style="margin-top:10px"><input type="checkbox" id="sSun" ${s.sundayOT?'checked':''} ${isAdmin()?'':'disabled'}><span>Pazar günleri otomatik "tatil" işaretlensin</span></label>
+    ${isAdmin()?`<button class="btn s w" onclick="saveSettings()">Kaydet</button>`:`<div class="mut" style="margin-top:6px">Bu ayarları admin belirler.</div>`}</div>
+  <div class="card"><b>Yedek</b><div class="mut" style="margin:4px 0 8px">Tüm verileri dosyaya alın veya geri yükleyin.</div>
+    <div class="g2"><button class="btn g s" onclick="backup()">Yedek indir</button><button class="btn g s" onclick="restore()">Yedekten yükle</button></div></div>
+  <div class="empty">Mesai Takip · v1.0<br>Ana ekrana ekleyerek uygulama gibi kullanabilirsiniz.</div>`}
+function setName(){const n=$('#sName').value.trim();if(!n)return toast('Adınızı yazın');const old=db.me;db.me=n;
+  for(const e of db.entries)if(e.uid===myUid()&&(e.name===old||!old))e.name=n;
+  save();C().setName&&C().setName(n);toast('Kaydedildi');render()}
+function saveSettings(){const normal=+$('#sNorm').value||0,sundayOT=$('#sSun').checked;if(inGroup())C().setGroup({normal,sundayOT});else{db.settings={normal,sundayOT};save()}toast('Kaydedildi');render()}
+function addLoc(){const n=prompt('Şantiye / lokasyon adı');if(!n||!n.trim())return;db.locations.push({id:uid(),name:n.trim(),active:true,created:Date.now(),by:myName()});save();render();toast('Lokasyon eklendi')}
+function editLoc(id){const l=db.locations.find(x=>x.id===id);const cnt=db.entries.filter(e=>e.locId===id).length;
+  sheet(`<h2>Lokasyon<button class="ibtn" onclick="closeSheet()">✕</button></h2><label class="f">Ad</label><input id="lN" value="${esc(l.name)}">
+  <label class="row" style="margin-top:12px"><input type="checkbox" id="lA" ${l.active!==false?'checked':''}><span>Aktif <span class="mut">(pasif lokasyona yeni mesai girilemez)</span></span></label>
+  <button class="btn w" onclick="(()=>{const l=db.locations.find(x=>x.id==='${id}');l.name=$('#lN').value.trim()||l.name;l.active=$('#lA').checked;save();closeSheet();render()})()">Kaydet</button>
+  <button class="btn r w" onclick="delLoc('${id}')">Sil${cnt?` (${cnt} kayıt da silinir)`:''}</button>`)}
+function delLoc(id){const cnt=db.entries.filter(e=>e.locId===id).length;if(!confirm(cnt?`Bu lokasyon ve ${cnt} mesai kaydı kalıcı olarak silinecek. Emin misiniz?`:'Lokasyon silinsin mi?'))return;
+  db.locations=db.locations.filter(l=>l.id!==id);db.entries=db.entries.filter(e=>e.locId!==id);if(ui.loc===id)ui.loc='';save();closeSheet();render()}
+async function createGroup(){if(!db.me){const n=prompt('Adınız (diğer üyeler bu adı görecek)');if(!n)return;db.me=n.trim();save()}
+  const g=prompt('Grup / firma adı','Mesai Grubu');if(!g)return;
+  try{toast('Grup kuruluyor…');await C().createGroup(g.trim(),db.me,db,db.settings);save();toast('Grup kuruldu. Davet kodunu çalışanlara gönderin.')}catch(e){console.warn(e);toast('Grup kurulamadı: '+(e.code||e.message))}}
+async function joinGroup(code){
+  code=code||prompt('Admin\'den aldığınız davet kodunu yapıştırın');if(!code)return;code=code.trim();
+  const i=code.lastIndexOf('-');if(i<1)return toast('Davet kodu geçersiz');
+  if(!db.me){const n=prompt('Adınız (admin bu adı görecek)');if(!n)return;db.me=n.trim();save()}
+  if(db.entries.length&&!confirm('Gruba katılınca bu cihazdaki mevcut kayıtların yerini grubun verileri alır. Devam edilsin mi?'))return;
+  try{toast('Katılınıyor…');await C().join(code.slice(0,i),code.slice(i+1),db.me);toast('Gruba katıldınız')}catch(e){console.warn(e);toast(e.code==='permission-denied'?'Davet kodu hatalı veya süresi dolmuş':'Katılınamadı: '+(e.code||e.message))}}
+function share(){const link=C().inviteLink();const txt=`Mesai Takip grubuna katıl: ${link}`;
+  if(navigator.share)navigator.share({title:'Mesai Takip daveti',text:txt,url:link}).catch(()=>{});else{navigator.clipboard.writeText(link).then(()=>toast('Link kopyalandı'),()=>prompt('Linki kopyalayın',link))}}
+function backup(){download(`mesai-yedek-${ymd(new Date())}.json`,JSON.stringify(db,null,1),'application/json')}
+function restore(){const i=document.createElement('input');i.type='file';i.accept='.json,application/json';i.onchange=()=>{const r=new FileReader();r.onload=()=>{try{const d=JSON.parse(r.result);if(!Array.isArray(d.entries))throw 0;if(!confirm(`${d.entries.length} kayıt yüklenecek ve mevcut verilerin yerini alacak. Devam?`))return;
+  db.locations=d.locations||[];db.entries=d.entries;if(!inGroup()){db.settings=d.settings||db.settings}save();render();toast('Yedek yüklendi')}catch(e){toast('Geçersiz yedek dosyası')}};r.readAsText(i.files[0])};i.click()}
+
+// ---------- Bulut köprüsü ----------
+window.cloudState=()=>{if(!sheetClose||ui.tab==='set')render()};
+window.cloudApply=d=>{db.locations=d.locations;db.entries=d.entries;localStorage.setItem(KEY,JSON.stringify(db));if(!sheetClose)render()};
+window.cloudLeft=()=>{toast('Gruptan çıkıldı. Veriler bu cihazda kaldı.');render()};
+
+// Davet linki ile açıldıysa
+function checkHash(){const m=location.hash.match(/^#katil-(.+)$/);if(!m)return;history.replaceState(null,'',location.pathname+location.search);
+  const tryJoin=()=>{if(C().available){if(C().active)return toast('Zaten bir gruptasınız');joinGroup(m[1])}else setTimeout(tryJoin,400)};setTimeout(tryJoin,300)}
+
+render();checkHash();
+if('serviceWorker'in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
+</script>
+</body>
+</html>
