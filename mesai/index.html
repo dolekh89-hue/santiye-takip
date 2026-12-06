@@ -184,6 +184,10 @@ function calc(e){
 // Kullanıcı yalnızca kendi kayıtlarını görür; admin herkesi görür
 // Onay: st='p' onay bekliyor, st='r' reddedildi, alan yoksa onaylı
 const approved=e=>!e.st;
+// Gece yarısını geçen çıkış: çıkış tarihi ertesi gün
+const overnight=e=>e.start&&e.end&&e.end<=e.start;
+const endDate=e=>{if(!overnight(e))return e.date;const d=pd(e.date);d.setDate(d.getDate()+1);return ymd(d)};
+const endTxt=e=>overnight(e)?`${e.end} <small style="color:var(--warn)">(${trD(endDate(e)).slice(0,5)})</small>`:e.end;
 const stTag=e=>e.st==='p'?'<span class="tag" style="background:#ffb02033;color:var(--warn)">⏳ Onay bekliyor</span>':e.st==='r'?'<span class="tag" style="background:#ff5d5d33;color:var(--bad)">✕ Reddedildi</span>':'';
 const pendingApprovals=()=>isAdmin()&&inGroup()?db.entries.filter(e=>e.st==='p'):[];
 function visible(){return isAdmin()?db.entries:db.entries.filter(e=>e.uid===myUid())}
@@ -249,7 +253,7 @@ function viewCal(){
   <div class="sec"><span>${trDate(ui.sel)}</span><button class="btn s g" onclick="newCard()">＋ Ekle</button></div>
   ${dayL.length?dayL.map(entRow).join(''):`<div class="empty">Bu gün için kayıt yok.</div>`}`}
 function entRow(e){const c=calc(e);
-  return `<button class="ent" onclick="openEntry('${e.id}')"><div class="t"><b>${esc(e.name)}</b><span class="mut">📍 ${esc(locName(e))} · ${e.start}–${e.end}${e.holiday?' · tatil':''}</span>${stTag(e)?`<div style="margin-top:4px">${stTag(e)}</div>`:''}${e.note?`<div class="mut">📝 ${esc(e.note)}</div>`:''}</div><div class="hr" style="color:var(--warn)">${c.ot>0?fh(c.ot)+' s':'<span class="mut">mesai yok</span>'}</div></button>`}
+  return `<button class="ent" onclick="openEntry('${e.id}')"><div class="t"><b>${esc(e.name)}</b><span class="mut">📍 ${esc(locName(e))} · ${e.start}–${endTxt(e)}${e.holiday?' · tatil':''}</span>${stTag(e)?`<div style="margin-top:4px">${stTag(e)}</div>`:''}${e.note?`<div class="mut">📝 ${esc(e.note)}</div>`:''}</div><div class="hr" style="color:var(--warn)">${c.ot>0?fh(c.ot)+' s':'<span class="mut">mesai yok</span>'}</div></button>`}
 
 // ---------- Kayıt formu ----------
 let sheetClose=null;
@@ -286,7 +290,7 @@ function openEntry(id){
   ${e?`<div class="mut" style="margin-top:10px">Giren: ${esc(e.by||e.name)}${e.updated?' · '+new Date(e.updated).toLocaleString('tr-TR'):''}</div>`:''}`);
   upd()}
 function formVal(){return{date:$('#fDate').value,start:$('#fS').value,end:$('#fE').value,brk:0,holiday:$('#fHol').checked}}
-function upd(){const c=calc(formVal());$('#fCalc').innerHTML=`<div><b style="color:var(--warn)">${fh(c.ot)} saat</b><small>Mesai</small></div>`}
+function upd(){const f=formVal(),c=calc(f);$('#fCalc').innerHTML=`<div><b style="color:var(--warn)">${fh(c.ot)} saat</b><small>Mesai</small>${overnight(f)&&f.date?`<small style="display:block;margin-top:4px">Çıkış ertesi gün: ${trD(endDate(f))} ${f.end}</small>`:''}</div>`}
 function saveEntry(id){
   const f=formVal();const date=$('#fDate').value,loc=$('#fLoc').value.trim();
   if(!loc)return toast('Lokasyon adını yazın');
@@ -320,7 +324,7 @@ function viewTable(){
   const L=monthEntries().slice().sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:a.name.localeCompare(b.name,'tr')||(a.start<b.start?-1:1));
   const showName=isAdmin();
   let O=0;
-  const rows=L.map(e=>{const c=calc(e);O+=c.ot;return `<tr onclick="openEntry('${e.id}')">${showName?`<td class="l">${esc(e.name)}</td>`:''}<td>${trD(e.date).slice(0,5)}${e.holiday?'<br><small>tatil</small>':''}</td><td class="l">${esc(locName(e))}</td><td>${e.start}</td><td>${e.end}</td><td><b>${c.ot>0?fh(c.ot):''}</b></td></tr>`}).join('');
+  const rows=L.map(e=>{const c=calc(e);O+=c.ot;return `<tr onclick="openEntry('${e.id}')">${showName?`<td class="l">${esc(e.name)}</td>`:''}<td>${trD(e.date).slice(0,5)}${e.holiday?'<br><small>tatil</small>':''}</td><td class="l">${esc(locName(e))}</td><td>${e.start}</td><td>${overnight(e)?`${e.end}<br><small>${trD(endDate(e)).slice(0,5)}</small>`:e.end}</td><td><b>${c.ot>0?fh(c.ot):''}</b></td></tr>`}).join('');
   const tbl=L.length?`<div class="xs"><table><thead><tr>${showName?'<th>Çalışan</th>':''}<th>Tarih</th><th>Lokasyon</th><th>Giriş</th><th>Çıkış</th><th>Mesai</th></tr></thead><tbody>${rows}</tbody>
     <tfoot><tr><td colspan="${showName?5:4}" class="l">TOPLAM MESAİ</td><td>${fh(O)}</td></tr></tfoot></table></div>`:`<div class="empty">${AYLAR[ui.m]} ${ui.y} için kayıt yok.</div>`;
   return `${monNav()}<div class="pt">Mesai Tablosu – ${AYLAR[ui.m]} ${ui.y}${!isAdmin()?' – '+esc(myName()):''}</div>
@@ -377,10 +381,10 @@ const H=t=>({t,s:1});
 function exportXLSX(){
   const P=byPerson(monthEntries());if(!P.length)return toast('Bu ay için kayıt yok');
   const per=`${ui.y}-${pad(ui.m+1)}`,title=`${AYLAR[ui.m]} ${ui.y}`;
-  const row=(e,withName)=>{const c=calc(e);const r=[xDate(e.date),GUN[dow(e.date)]+(e.holiday?' (tatil)':''),locName(e),xTime(e.start),xTime(e.end),c.ot>0?xN(c.ot,7):'',e.note||''];return withName?[e.name,...r]:r};
-  const head=['Tarih','Gün','Lokasyon','Giriş','Çıkış','Mesai saati','Not'].map(H);
-  const tot=(ot,pre)=>[...pre,{t:'TOPLAM',s:6},{t:'',s:6},{t:'',s:6},{t:'',s:6},{t:'',s:6},xN(ot,5),{t:'',s:6}];
-  const W=[12,12,26,8,8,12,28];
+  const row=(e,withName)=>{const c=calc(e);const r=[xDate(e.date),GUN[dow(e.date)]+(e.holiday?' (tatil)':''),locName(e),xTime(e.start),xDate(endDate(e)),xTime(e.end),c.ot>0?xN(c.ot,7):'',e.note||''];return withName?[e.name,...r]:r};
+  const head=['Tarih','Gün','Lokasyon','Giriş','Çıkış tarihi','Çıkış','Mesai saati','Not'].map(H);
+  const tot=(ot,pre)=>[...pre,{t:'TOPLAM',s:6},{t:'',s:6},{t:'',s:6},{t:'',s:6},{t:'',s:6},{t:'',s:6},xN(ot,5),{t:'',s:6}];
+  const W=[12,12,26,8,12,8,12,28];
   const one=p=>({name:p.name,rows:[head,...p.list.map(e=>row(e,false)),tot(p.ot,[])],widths:W});
   let sheets;
   if(!isAdmin())sheets=[one(P[0])];
@@ -417,11 +421,11 @@ function viewCards(){
   return `<div style="padding:4px 16px"><button class="btn w" onclick="newCard()">＋ Mesai kartı aç</button></div>
   <div class="sec"><span>Saat girmeniz gereken kartlar</span><span class="mut">${mine.length}</span></div>
   ${mine.length?mine.map(c=>fillBox(c,myUid())).join(''):`<div class="empty">Bekleyen kart yok 👍<br>Mesai yaptığınız gün \"Mesai kartı aç\" ile lokasyonu ve saatleri yazın.</div>`}
-  ${myE.length?`<div class="sec"><span>Girdiklerim</span></div>${myE.map(e=>{const k=calc(e);return `<button class="ent" onclick="openEntry('${e.id}')"><div class="t"><b>📍 ${esc(locName(e))}</b><span class="mut">${shortDate(e.date)} · ${e.start}–${e.end}</span>${stTag(e)?`<div style="margin-top:4px">${stTag(e)}</div>`:''}</div><div class="hr" style="color:var(--warn)">${k.ot>0?fh(k.ot)+' s':'<span class="mut">mesai yok</span>'}</div></button>`}).join('')}`:''}`}
+  ${myE.length?`<div class="sec"><span>Girdiklerim</span></div>${myE.map(e=>{const k=calc(e);return `<button class="ent" onclick="openEntry('${e.id}')"><div class="t"><b>📍 ${esc(locName(e))}</b><span class="mut">${shortDate(e.date)} · ${e.start}–${endTxt(e)}</span>${stTag(e)?`<div style="margin-top:4px">${stTag(e)}</div>`:''}</div><div class="hr" style="color:var(--warn)">${k.ot>0?fh(k.ot)+' s':'<span class="mut">mesai yok</span>'}</div></button>`}).join('')}`:''}`}
 function apprBox(){const P=pendingApprovals().sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:a.name.localeCompare(b.name,'tr'));if(!P.length)return '';
   return `<div class="card ap"><div class="row"><b class="sp">Onay bekleyenler (${P.length})</b><label class="row mut" style="gap:6px"><input type="checkbox" onchange="document.querySelectorAll('.apc').forEach(x=>x.checked=this.checked)">Tümü</label></div>
   <div class="xs" style="margin:10px 0 0"><table><thead><tr><th></th><th>Kişi</th><th>Yer</th><th>Tarih</th><th>Saat</th><th>Mesai</th></tr></thead><tbody>
-  ${P.map(e=>{const k=calc(e);return `<tr><td><input type="checkbox" class="apc" value="${e.id}"></td><td class="l">${esc(e.name)}</td><td class="l">${esc(locName(e))}</td><td>${trD(e.date).slice(0,5)}</td><td>${e.start}<br>${e.end}</td><td><b>${k.ot>0?fh(k.ot):'–'}</b></td></tr>`}).join('')}
+  ${P.map(e=>{const k=calc(e);return `<tr><td><input type="checkbox" class="apc" value="${e.id}"></td><td class="l">${esc(e.name)}</td><td class="l">${esc(locName(e))}</td><td>${trD(e.date).slice(0,5)}</td><td>${e.start}<br>${endTxt(e)}</td><td><b>${k.ot>0?fh(k.ot):'–'}</b></td></tr>`}).join('')}
   </tbody></table></div>
   <div class="g2" style="margin-top:12px"><button class="btn" onclick="approveSel(true)">✓ Onayla</button><button class="btn r" onclick="approveSel(false)">✕ Onaylama</button></div></div>`}
 function approveSel(ok){const ids=[...document.querySelectorAll('.apc:checked')].map(x=>x.value);if(!ids.length)return toast('Önce kutucuktan kayıt seçin');
@@ -440,7 +444,7 @@ function saveCardTime(cid,u,id){const c=db.cards.find(x=>x.id===cid);const st=$(
   save();closeSheet();render();const k=calc(rec);toast(k.ot>0?`Kaydedildi: ${fh(k.ot)} saat mesai`:'Kaydedildi (mesai yok)')}
 function adminCard(c){const done=!c.workers.some(w=>!cardEntry(c,w));
   return `<div class="kc ${done?'done':''}"><div class="kh"><div><b>📍 ${esc(locName(c))}</b><div class="mut">${shortDate(c.date)} · iş başı ${c.start||settings().ws}</div>${c.note?`<div class="mut">📝 ${esc(c.note)}</div>`:''}</div><button class="btn g s" onclick="openCard('${c.id}')">Düzenle</button></div>
-  ${c.workers.map(w=>{const e=cardEntry(c,w);const k=e&&calc(e);return `<div class="wk"><span>👷 ${esc(wName(c,w))}</span>${e?`<span class="ok" style="flex:none">✓ ${e.start}–${e.end} · ${k.ot>0?'+'+fh(k.ot)+' mesai':'mesai yok'}</span>`:`<span class="wait" style="flex:none">⏳ bekliyor</span><button class="btn g s" onclick="adminFill('${c.id}','${w}')">Gir</button>`}</div>`}).join('')}</div>`}
+  ${c.workers.map(w=>{const e=cardEntry(c,w);const k=e&&calc(e);return `<div class="wk"><span>👷 ${esc(wName(c,w))}</span>${e?`<span class="ok" style="flex:none">✓ ${e.start}–${endTxt(e)} · ${k.ot>0?'+'+fh(k.ot)+' mesai':'mesai yok'}</span>`:`<span class="wait" style="flex:none">⏳ bekliyor</span><button class="btn g s" onclick="adminFill('${c.id}','${w}')">Gir</button>`}</div>`}).join('')}</div>`}
 function adminFill(cid,u){const c=db.cards.find(x=>x.id===cid);sheet(`<h2>${esc(wName(c,u))} için saat gir<button class="ibtn" onclick="closeSheet()">✕</button></h2>${fillBox(c,u)}`)}
 function openCard(id){
   const c=id?db.cards.find(x=>x.id===id):null;const mem=memberList();
