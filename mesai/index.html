@@ -148,8 +148,8 @@ const fh=h=>{if(!h)return '0';const r=Math.round(h*100)/100;return String(r).rep
 const trDate=s=>{const d=pd(s);return `${d.getDate()} ${AYLAR[d.getMonth()]} ${d.getFullYear()}, ${['Pazar','Pazartesi','Salı','Çarşamba','Perşembe','Cuma','Cumartesi'][d.getDay()]}`};
 
 // ---------- Veri ----------
-function load(){try{const d=JSON.parse(localStorage.getItem(KEY));if(d&&d.entries)return d}catch(e){}return{me:'',locations:[],entries:[],cards:[],settings:{ws:'08:30',we:'18:00',sundayOT:true}}}
-let db=load();db.cards=db.cards||[];db.settings=Object.assign({ws:'08:30',we:'18:00',sundayOT:true},db.settings||{});
+function load(){try{const d=JSON.parse(localStorage.getItem(KEY));if(d&&d.entries)return d}catch(e){}return{me:'',locations:[],entries:[],cards:[],settings:{ws:'08:30',we:'18:00',sat:'13:00',sundayOT:true}}}
+let db=load();db.cards=db.cards||[];db.settings=Object.assign({ws:'08:30',we:'18:00',sat:'13:00',sundayOT:true},db.settings||{});
 let pref={};try{pref=JSON.parse(localStorage.getItem(PREF))||{}}catch(e){}
 const savePref=()=>localStorage.setItem(PREF,JSON.stringify(pref));
 function save(){localStorage.setItem(KEY,JSON.stringify(db));window.CLOUD&&window.CLOUD.push&&window.CLOUD.push(db)}
@@ -159,7 +159,7 @@ const inGroup=()=>!!(C().active);
 const isAdmin=()=>!inGroup()||C().role==='admin';
 const myUid=()=>inGroup()?C().uid:'local';
 const myName=()=>db.me||'Ben';
-function settings(){const c=C();if(c.active&&c.group)return{ws:c.group.ws||'08:30',we:c.group.we||'18:00',sundayOT:c.group.sundayOT??true};return db.settings}
+function settings(){const c=C();if(c.active&&c.group)return{ws:c.group.ws||'08:30',we:c.group.we||'18:00',sat:c.group.sat||'13:00',sundayOT:c.group.sundayOT??true};return db.settings}
 const canEdit=e=>isAdmin()||e.uid===myUid();
 // Lokasyon her kayıtta serbest metin olarak tutulur (eski kayıtlar için locId'den ad bulunur)
 const locName=x=>(x&&x.loc)||((db.locations||[]).find(l=>l.id===(x&&x.locId))||{}).name||'';
@@ -174,7 +174,7 @@ function calc(e){
   if(e.holiday)return{h:tot/60,ot:tot/60,n:0};
   // İş başı–iş bitiş aralığı normal çalışmadır.
   // Fazla mesai: bu aralığın dışında (iş bitişinden sonra / iş başından önce) çalışılan süre.
-  const st=settings();let ws=tm(st.ws)??510,we=tm(st.we)??1080;if(we<=ws)we+=1440;
+  const st=settings();let ws=tm(st.ws)??510,we=tm(e.date&&dow(e.date)===5?(st.sat||'13:00'):st.we)??1080; // Cumartesi: iş başı–13.00if(we<=ws)we+=1440;
   let inW=0;for(const k of[0,1440]){inW+=Math.max(0,Math.min(b,we+k)-Math.max(a,ws+k))}
   const ot=Math.max(0,(b-a)-inW),n=inW;
   return{h:(n+ot)/60,ot:ot/60,n:n/60}}
@@ -278,7 +278,7 @@ function openEntry(id){
   ${e&&!ro?`<div class="g2"><button class="btn g w" onclick="dupEntry('${id}')">Ertesi güne kopyala</button><button class="btn r w" onclick="delEntry('${id}')">Sil</button></div>`:''}
   ${e?`<div class="mut" style="margin-top:10px">Giren: ${esc(e.by||e.name)}${e.updated?' · '+new Date(e.updated).toLocaleString('tr-TR'):''}</div>`:''}`);
   upd()}
-function formVal(){return{start:$('#fS').value,end:$('#fE').value,brk:0,holiday:$('#fHol').checked}}
+function formVal(){return{date:$('#fDate').value,start:$('#fS').value,end:$('#fE').value,brk:0,holiday:$('#fHol').checked}}
 function upd(){const c=calc(formVal());$('#fCalc').innerHTML=`<div><b style="color:var(--warn)">${fh(c.ot)} saat</b><small>Mesai</small></div>`}
 function saveEntry(id){
   const f=formVal();const date=$('#fDate').value,loc=$('#fLoc').value.trim();
@@ -473,6 +473,7 @@ function viewSet(){
   <div class="card"><b>Mesai hesabı</b>
     <div class="mut" style="margin-top:4px">İş bitiş saatinden sonra (ve iş başından önce) çalışılan süre fazla mesai sayılır.</div>
     <div class="g2"><div><label class="f">İş başı</label><input type="time" id="sWs" value="${s.ws}" ${isAdmin()?'':'disabled'}></div><div><label class="f">İş bitişi</label><input type="time" id="sWe" value="${s.we}" ${isAdmin()?'':'disabled'}></div></div>
+    <label class="f">Cumartesi iş bitişi (sonrası mesai)</label><input type="time" id="sSat" value="${s.sat||'13:00'}" ${isAdmin()?'':'disabled'}>
     <label class="row" style="margin-top:10px"><input type="checkbox" id="sSun" ${s.sundayOT?'checked':''} ${isAdmin()?'':'disabled'}><span>Pazar günleri otomatik "tatil" işaretlensin</span></label>
     ${isAdmin()?`<button class="btn s w" onclick="saveSettings()">Kaydet</button>`:`<div class="mut" style="margin-top:6px">Bu ayarları admin belirler.</div>`}</div>
   <div class="card"><b>Yedek</b><div class="mut" style="margin:4px 0 8px">Tüm verileri dosyaya alın veya geri yükleyin.</div>
@@ -481,7 +482,7 @@ function viewSet(){
 function setName(){const n=$('#sName').value.trim();if(!n)return toast('Adınızı yazın');const old=db.me;db.me=n;
   for(const e of db.entries)if(e.uid===myUid()&&(e.name===old||!old))e.name=n;
   save();C().setName&&C().setName(n);toast('Kaydedildi');render()}
-function saveSettings(){const ws=$('#sWs').value||'08:30',we=$('#sWe').value||'18:00',sundayOT=$('#sSun').checked;if(inGroup())C().setGroup({ws,we,sundayOT});else{db.settings={ws,we,sundayOT};save()}toast('Kaydedildi');render()}
+function saveSettings(){const ws=$('#sWs').value||'08:30',we=$('#sWe').value||'18:00',sat=$('#sSat').value||'13:00',sundayOT=$('#sSun').checked;if(inGroup())C().setGroup({ws,we,sat,sundayOT});else{db.settings={ws,we,sat,sundayOT};save()}toast('Kaydedildi');render()}
 async function createGroup(){if(!db.me){const n=prompt('Adınız (diğer üyeler bu adı görecek)');if(!n)return;db.me=n.trim();save()}
   const g=prompt('Grup / firma adı','Mesai Grubu');if(!g)return;
   try{toast('Grup kuruluyor…');await C().createGroup(g.trim(),db.me,db,db.settings);save();toast('Grup kuruldu. Davet kodunu çalışanlara gönderin.')}catch(e){console.warn(e);toast('Grup kurulamadı: '+(e.code||e.message))}}

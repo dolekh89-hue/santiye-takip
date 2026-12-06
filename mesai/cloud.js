@@ -74,7 +74,7 @@ C.push=db=>{if(!C.active||!C.synced)return;
 
 C.createGroup=async(name,me,db,settings)=>{
   const uid=await ensureAuth();const gid=F.doc(F.collection(fs,ROOT)).id,code=rnd(8);
-  await F.setDoc(F.doc(fs,ROOT,gid),{name,adminUid:uid,code,createdAt:Date.now(),ws:settings.ws||'08:30',we:settings.we||'18:00',sundayOT:settings.sundayOT!==false});
+  await F.setDoc(F.doc(fs,ROOT,gid),{name,adminUid:uid,code,createdAt:Date.now(),ws:settings.ws||'08:30',we:settings.we||'18:00',sat:settings.sat||'13:00',sundayOT:settings.sundayOT!==false});
   await F.setDoc(F.doc(fs,ROOT,gid,'members',uid),{name:me,role:'admin',joinedAt:Date.now()});
   for(const e of db.entries||[])if(!e.uid||e.uid==='local'){e.uid=uid}
   for(const c of db.cards||[]){c.workers=(c.workers||[]).map(w=>w==='local'?uid:w);if(c.names&&c.names.local){c.names[uid]=c.names.local;delete c.names.local}}
