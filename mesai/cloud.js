@@ -21,7 +21,7 @@ try{fs=F.initializeFirestore(fa,{localCache:F.persistentLocalCache({tabManager:F
 if(new URLSearchParams(location.search).has('emu')){A.connectAuthEmulator(auth,'http://localhost:9099',{disableWarnings:true});F.connectFirestoreEmulator(fs,'localhost',8080)}
 C.available=true;
 
-const COLS=['locations','entries'];
+const COLS=['locations','entries'];let entUnsub=null,entMode=null;
 const raw={locations:new Map(),entries:new Map()};
 const last=new Map();let unsubs=[],got=new Set(),pendingWrites=0;
 const stable=o=>JSON.stringify(o,Object.keys(o).sort());
@@ -42,16 +42,22 @@ function struct(){
 let applyT=null;
 function scheduleApply(){if(got.size<COLS.length)return;clearTimeout(applyT);applyT=setTimeout(()=>{C.synced=true;window.cloudApply&&window.cloudApply(struct())},30)}
 
-function stop(){unsubs.forEach(u=>u());unsubs=[];got=new Set();for(const k in raw)raw[k].clear();last.clear();C.active=false;C.synced=false;C.group=null;C.members=[];C.role=null}
+function stop(){unsubs.forEach(u=>u());unsubs=[];entUnsub&&entUnsub();entUnsub=null;entMode=null;got=new Set();for(const k in raw)raw[k].clear();last.clear();C.active=false;C.synced=false;C.group=null;C.members=[];C.role=null}
 function start(gid){
   stop();C.gid=gid;C.active=true;C.status='connecting';localStorage.setItem(GKEY,gid);emit();
   const onErr=e=>{console.warn(e);if(e.code==='permission-denied'){toastC('Bu gruba erişiminiz yok (çıkarılmış olabilirsiniz).');leave(true)}};
   unsubs.push(F.onSnapshot(F.doc(fs,ROOT,gid),{includeMetadataChanges:true},d=>{C.group=d.exists()?d.data():null;status(d.metadata);emit()},onErr));
-  unsubs.push(F.onSnapshot(F.collection(fs,ROOT,gid,'members'),d=>{C.members=d.docs.map(x=>({uid:x.id,...x.data()})).sort((a,b)=>(a.joinedAt||0)-(b.joinedAt||0));const me=C.members.find(m=>m.uid===C.uid);C.role=me?me.role:null;if(d.docs.length&&!me&&!d.metadata.fromCache){toastC('Gruptan çıkarıldınız.');leave(true);return}emit()},onErr));
-  for(const col of COLS)unsubs.push(F.onSnapshot(F.collection(fs,ROOT,gid,col),{includeMetadataChanges:true},snap=>{
-    for(const ch of snap.docChanges()){const p=col+'/'+ch.doc.id;if(ch.type==='removed'){raw[col].delete(ch.doc.id);last.delete(p)}else{const d=ch.doc.data();raw[col].set(ch.doc.id,d);last.set(p,stable(d))}}
-    got.add(col);status(snap.metadata);scheduleApply()},onErr));
+  unsubs.push(F.onSnapshot(F.collection(fs,ROOT,gid,'members'),d=>{C.members=d.docs.map(x=>({uid:x.id,...x.data()})).sort((a,b)=>(a.joinedAt||0)-(b.joinedAt||0));const me=C.members.find(m=>m.uid===C.uid);C.role=me?me.role:null;if(me)subEntries(gid);if(d.docs.length&&!me&&!d.metadata.fromCache){toastC('Gruptan çıkarıldınız.');leave(true);return}emit()},onErr));
+  unsubs.push(F.onSnapshot(F.collection(fs,ROOT,gid,'locations'),{includeMetadataChanges:true},handler('locations'),onErr));
 }
+function handler(col){return snap=>{
+    for(const ch of snap.docChanges()){const p=col+'/'+ch.doc.id;if(ch.type==='removed'){raw[col].delete(ch.doc.id);last.delete(p)}else{const d=ch.doc.data();raw[col].set(ch.doc.id,d);last.set(p,stable(d))}}
+    got.add(col);status(snap.metadata);scheduleApply()}}
+// Admin tüm mesaileri, kullanıcı yalnızca kendi mesailerini dinler (sunucu kuralı da bunu zorunlu kılar)
+function subEntries(gid){const mode=C.role==='admin'?'all':'own';if(mode===entMode)return;
+  entUnsub&&entUnsub();entMode=mode;raw.entries.clear();for(const k of [...last.keys()])if(k.startsWith('entries/'))last.delete(k);got.delete('entries');
+  const col=F.collection(fs,ROOT,gid,'entries');const q=mode==='all'?col:F.query(col,F.where('uid','==',C.uid));
+  entUnsub=F.onSnapshot(q,{includeMetadataChanges:true},handler('entries'),e=>console.warn(e))}
 function status(md){const s=!navigator.onLine?'offline':md.hasPendingWrites||pendingWrites>0?'pending':md.fromCache?'connecting':'live';if(s!==C.status){C.status=s;emit()}}
 addEventListener('online',()=>{if(C.active){C.status='connecting';emit()}});addEventListener('offline',()=>{if(C.active){C.status='offline';emit()}});
 function toastC(m){window.toast?window.toast(m):console.log(m)}

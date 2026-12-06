@@ -61,9 +61,9 @@ service cloud.firestore {
         allow write: if mIsAdmin(g);
       }
 
-      // Mesai kayıtları: herkes kendi adına, admin herkes adına girer
+      // Mesai kayıtları: herkes yalnız kendi kaydını görür/girer, admin hepsini görür ve herkes adına girer
       match /entries/{id} {
-        allow read: if mIsMember(g);
+        allow read: if mIsAdmin(g) || (mIsMember(g) && resource.data.uid == request.auth.uid);
         allow create: if mIsMember(g) && (mIsAdmin(g) || request.resource.data.uid == request.auth.uid);
         allow update: if mIsAdmin(g) ||
           (mIsMember(g) && resource.data.uid == request.auth.uid && request.resource.data.uid == request.auth.uid);

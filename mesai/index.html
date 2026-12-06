@@ -76,6 +76,16 @@ table.mt td.we,table.mt th.we{background:#1f2433}
 table.mt td.ot{color:var(--warn);font-weight:700}
 table.mt td.tot{font-weight:800}
 table.mt tr.sum td{background:var(--card2);font-weight:800}
+.xs{margin:6px 12px 12px;overflow-x:auto;background:#fff;border-radius:6px}
+.xs table{border-collapse:collapse;width:100%;font-size:12px;color:#111;font-family:Calibri,"Segoe UI",Arial,sans-serif}
+.xs th,.xs td{border:1px solid #c8ccd2;padding:6px 4px;text-align:center;white-space:nowrap}
+.xs td.l{white-space:normal;word-break:break-word;min-width:60px}
+.xs th{background:#e9edf3;font-weight:700;color:#333;position:sticky;top:0}
+.xs td.l{text-align:left}
+.xs tbody tr:nth-child(even) td{background:#f7f9fb}
+.xs tfoot td{background:#dfe7f2;font-weight:800}
+.xs small{color:#b35c00}
+@media print{.xs{margin:0}.xs th,.xs td{border-color:#999}}
 .list .li{display:flex;align-items:center;gap:8px;padding:10px 0;border-bottom:1px solid var(--line)}
 .list .li:last-child{border-bottom:0}
 .list .li span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis}
@@ -282,27 +292,6 @@ function delEntry(id){if(!confirm('Bu mesai kaydı silinsin mi?'))return;db.entr
 function dupEntry(id){const e=db.entries.find(x=>x.id===id);const d=pd(e.date);d.setDate(d.getDate()+1);const n={...e,id:uid(),date:ymd(d),t:Date.now(),updated:Date.now(),by:myName(),holiday:settings().sundayOT&&dow(ymd(d))===6};db.entries.push(n);save();closeSheet();ui.sel=n.date;ui.y=d.getFullYear();ui.m=d.getMonth();render();toast('Ertesi güne kopyalandı')}
 
 // ---------- Tablo ----------
-function matrix(locId){
-  const pre=`${ui.y}-${pad(ui.m+1)}-`,n=new Date(ui.y,ui.m+1,0).getDate();
-  const L=filtered().filter(e=>e.date.startsWith(pre)&&(!locId||e.locId===locId));
-  const rows=new Map();
-  for(const e of L){const k=(e.uid||'')+'|'+e.name;if(!rows.has(k))rows.set(k,{name:e.name,d:{},h:0,ot:0,n:0,days:new Set()});const r=rows.get(k),c=calc(e),day=+e.date.slice(8);
-    r.d[day]=r.d[day]||{h:0,ot:0};r.d[day].h+=c.h;r.d[day].ot+=c.ot;r.h+=c.h;r.ot+=c.ot;r.n+=c.n;r.days.add(day)}
-  return{n,rows:[...rows.values()].sort((a,b)=>a.name.localeCompare(b.name,'tr'))}}
-function viewMatrix(){
-  const locs=ui.loc?db.locations.filter(l=>l.id===ui.loc):db.locations;
-  let out='';
-  const sel=`<div style="padding:4px 16px" class="noprint"><select onchange="ui.loc=this.value;render()"><option value="">Tüm lokasyonlar</option>${db.locations.map(l=>`<option value="${l.id}" ${ui.loc===l.id?'selected':''}>${esc(l.name)}${l.active===false?' (pasif)':''}</option>`).join('')}</select></div>`;
-  for(const l of locs){
-    const{n,rows}=matrix(l.id);if(!rows.length)continue;
-    let th=`<th class="nm">Çalışan</th>`;for(let d=1;d<=n;d++){const w=dow(`${ui.y}-${pad(ui.m+1)}-${pad(d)}`)>=5;th+=`<th class="${w?'we':''}">${d}<br><small>${GUN[dow(`${ui.y}-${pad(ui.m+1)}-${pad(d)}`)]}</small></th>`}
-    th+=`<th>Gün</th><th>Normal</th><th>Fazla</th><th>Toplam</th>`;
-    const T={h:0,ot:0,n:0,days:0};
-    const tr=rows.map(r=>{T.h+=r.h;T.ot+=r.ot;T.n+=r.n;T.days+=r.days.size;let s=`<td class="nm">${esc(r.name)}</td>`;for(let d=1;d<=n;d++){const x=r.d[d],w=dow(`${ui.y}-${pad(ui.m+1)}-${pad(d)}`)>=5;s+=`<td class="${w?'we':''} ${x&&x.ot>0?'ot':''}">${x?fh(x.h):''}</td>`}
-      return `<tr>${s}<td>${r.days.size}</td><td>${fh(r.n)}</td><td class="ot">${fh(r.ot)}</td><td class="tot">${fh(r.h)}</td></tr>`}).join('');
-    const sum=rows.length>1?`<tr class="sum"><td class="nm">TOPLAM</td>${Array.from({length:n},(_,i)=>{const t=rows.reduce((a,r)=>a+(r.d[i+1]?r.d[i+1].h:0),0);return `<td>${t?fh(t):''}</td>`}).join('')}<td>${T.days}</td><td>${fh(T.n)}</td><td>${fh(T.ot)}</td><td>${fh(T.h)}</td></tr>`:'';
-    out+=`<div class="sec"><span>📍 ${esc(l.name)}</span><span class="mut">${rows.length} kişi · ${fh(T.h)} s · <span style="color:var(--warn)">+${fh(T.ot)}</span></span></div><div class="tw"><table class="mt"><thead><tr>${th}</tr></thead><tbody>${tr}${sum}</tbody></table></div>`}
-  return out||`<div class="empty">${AYLAR[ui.m]} ${ui.y} için kayıt yok.</div>`}
 function download(name,text,type){const b=new Blob([text],{type});const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},500)}
 function monthEntries(){const pre=`${ui.y}-${pad(ui.m+1)}-`;return filtered().filter(e=>e.date.startsWith(pre)&&(!ui.loc||e.locId===ui.loc))}
 function byPerson(L){const m=new Map();for(const e of L){const k=(e.uid||'')+'|'+e.name;if(!m.has(k))m.set(k,{name:e.name,list:[]});m.get(k).list.push(e)}
@@ -310,23 +299,18 @@ function byPerson(L){const m=new Map();for(const e of L){const k=(e.uid||'')+'|'
   for(const p of P){p.list.sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:(a.start<b.start?-1:1));p.n=0;p.ot=0;p.h=0;p.days=new Set();for(const e of p.list){const c=calc(e);p.n+=c.n;p.ot+=c.ot;p.h+=c.h;p.days.add(e.date)}}
   return P}
 const trD=s=>s.split('-').reverse().join('.');
-function viewPeople(){
-  const P=byPerson(monthEntries());if(!P.length)return `<div class="empty">${AYLAR[ui.m]} ${ui.y} için kayıt yok.</div>`;
-  return P.map(p=>`<div class="sec"><span>👷 ${esc(p.name)}</span><span class="mut">${p.days.size} gün · ${fh(p.h)} s · <span style="color:var(--warn)">+${fh(p.ot)} fazla</span></span></div>
-  <div class="tw"><table class="mt"><thead><tr><th class="nm">Tarih</th><th>Gün</th><th>Lokasyon</th><th>Giriş</th><th>Çıkış</th><th>Mola</th><th>Normal</th><th>Fazla</th><th>Toplam</th><th>Not</th></tr></thead><tbody>
-  ${p.list.map(e=>{const c=calc(e),w=dow(e.date)>=5||e.holiday;return `<tr onclick="openEntry('${e.id}')"><td class="nm">${trD(e.date)}</td><td class="${w?'we':''}">${GUN[dow(e.date)]}${e.holiday?' ★':''}</td><td style="text-align:left">${esc(locName(e.locId))}</td><td>${e.start}</td><td>${e.end}</td><td>${+e.brk||0} dk</td><td>${fh(c.n)}</td><td class="${c.ot>0?'ot':''}">${fh(c.ot)}</td><td class="tot">${fh(c.h)}</td><td style="text-align:left">${esc(e.note)}</td></tr>`}).join('')}
-  <tr class="sum"><td class="nm">TOPLAM</td><td>${p.days.size} gün</td><td></td><td></td><td></td><td></td><td>${fh(p.n)}</td><td>${fh(p.ot)}</td><td>${fh(p.h)}</td><td></td></tr></tbody></table></div>`).join('')}
 function viewTable(){
-  const sel=`<div style="padding:4px 16px" class="noprint"><select onchange="ui.loc=this.value;render()"><option value="">Tüm lokasyonlar</option>${db.locations.map(l=>`<option value="${l.id}" ${ui.loc===l.id?'selected':''}>${esc(l.name)}${l.active===false?' (pasif)':''}</option>`).join('')}</select></div>`;
-  const mode=ui.tmode||'kisi';
-  const has=monthEntries().length>0;
-  return `${monNav()}<div class="pt">Mesai Tablosu – ${AYLAR[ui.m]} ${ui.y}${ui.loc?' – '+esc(locName(ui.loc)):''}</div>
-  <div class="chips noprint"><button class="${mode==='kisi'?'on':''}" onclick="ui.tmode='kisi';render()">Kişi bazlı liste</button><button class="${mode==='cizelge'?'on':''}" onclick="ui.tmode='cizelge';render()">Aylık çizelge</button></div>
-  ${sel}${whoSelect()}
-  ${mode==='kisi'?viewPeople():viewMatrix()}
-  ${has?`<div class="card noprint"><b>Excel'e aktar</b><div class="mut" style="margin:4px 0 8px">Normal mesai ${settings().ws}–${settings().we}; öncesi ve sonrası fazla mesai. Dosyada "Özet", "Tümü" ve her kişi için ayrı sayfa olur.</div>
-  <button class="btn w" onclick="exportXLSX()">📗 Excel dosyası indir (.xlsx)</button>
-  <button class="btn g s w" onclick="window.print()">🖨️ Yazdır / PDF</button></div>`:''}`}
+  const L=monthEntries().slice().sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:a.name.localeCompare(b.name,'tr')||(a.start<b.start?-1:1));
+  const showName=isAdmin();
+  const sel=`<div style="padding:4px 16px" class="noprint"><select onchange="ui.loc=this.value;render()"><option value="">Tüm lokasyonlar</option>${db.locations.map(l=>`<option value="${l.id}" ${ui.loc===l.id?'selected':''}>${esc(l.name)}</option>`).join('')}</select></div>`;
+  let N=0,O=0;
+  const rows=L.map(e=>{const c=calc(e);N+=c.n;O+=c.ot;return `<tr onclick="openEntry('${e.id}')">${showName?`<td class="l">${esc(e.name)}</td>`:''}<td>${trD(e.date).slice(0,5)}${e.holiday?'<br><small>tatil</small>':''}</td><td class="l">${esc(locName(e.locId))}</td><td>${e.start}</td><td>${e.end}</td><td>${fh(c.n)}</td><td>${c.ot>0?fh(c.ot):''}</td></tr>`}).join('');
+  const tbl=L.length?`<div class="xs"><table><thead><tr>${showName?'<th>Çalışan</th>':''}<th>Tarih</th><th>Lokasyon</th><th>Giriş</th><th>Çıkış</th><th>Normal</th><th>Mesai</th></tr></thead><tbody>${rows}</tbody>
+    <tfoot><tr><td colspan="${showName?5:4}" class="l">TOPLAM</td><td>${fh(N)}</td><td>${fh(O)}</td></tr></tfoot></table></div>`:`<div class="empty">${AYLAR[ui.m]} ${ui.y} için kayıt yok.</div>`;
+  return `${monNav()}<div class="pt">Mesai Tablosu – ${AYLAR[ui.m]} ${ui.y}${ui.loc?' – '+esc(locName(ui.loc)):''}${!isAdmin()?' – '+esc(myName()):''}</div>
+  ${sel}${whoSelect()}${tbl}
+  ${L.length?`<div class="card noprint"><button class="btn w" style="margin-top:0" onclick="exportXLSX()">📗 Excel'e aktar (.xlsx)</button><button class="btn g s w" onclick="window.print()">🖨️ Yazdır / PDF</button>
+  <div class="mut" style="margin-top:8px">Normal: ${settings().ws}–${settings().we} arası. Öncesi, sonrası ve Pazar/tatil mesai sayılır.</div></div>`:''}`}
 
 // ---------- XLSX (kütüphanesiz) ----------
 const CRC=(()=>{const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c>>>0}return t})();
@@ -378,16 +362,20 @@ const H=t=>({t,s:1});
 function exportXLSX(){
   const P=byPerson(monthEntries());if(!P.length)return toast('Bu ay için kayıt yok');
   const per=`${ui.y}-${pad(ui.m+1)}`,title=`${AYLAR[ui.m]} ${ui.y}${ui.loc?' – '+locName(ui.loc):''}`;
-  const row=(e,withName)=>{const c=calc(e);const r=[xDate(e.date),GUN[dow(e.date)]+(e.holiday?' (tatil)':''),locName(e.locId),xTime(e.start),xTime(e.end),{v:+e.brk||0,s:0},xN(c.n),c.ot>0?xN(c.ot,7):xN(0),xN(c.h),e.note||''];return withName?[e.name,...r]:r};
-  const head=['Tarih','Gün','Lokasyon','Giriş','Çıkış','Mola (dk)','Normal saat','Fazla mesai','Toplam saat','Not'].map(H);
-  const tot=(p,pre)=>[...pre,{t:'TOPLAM',s:6},{t:p.days.size+' gün',s:6},{t:'',s:6},{t:'',s:6},{t:'',s:6},{t:'',s:6},xN(p.n,5),xN(p.ot,5),xN(p.h,5),{t:'',s:6}];
-  const ozet=[[H('Çalışan'),H('Çalışılan gün'),H('Normal saat'),H('Fazla mesai'),H('Toplam saat')],...P.map(p=>[p.name,{v:p.days.size,s:0},xN(p.n),xN(p.ot,7),xN(p.h)])];
-  const G={n:P.reduce((a,p)=>a+p.n,0),ot:P.reduce((a,p)=>a+p.ot,0),h:P.reduce((a,p)=>a+p.h,0)};
-  ozet.push([{t:'GENEL TOPLAM',s:6},{t:'',s:6},xN(G.n,5),xN(G.ot,5),xN(G.h,5)],[],[`Dönem: ${title}`],[`Normal mesai: ${settings().ws}–${settings().we}, öncesi/sonrası ve Pazar/tatil fazla mesai`]);
-  const all=[[H('Çalışan'),...head]];for(const p of P){for(const e of p.list)all.push(row(e,true));all.push(tot(p,[{t:p.name,s:6}]))}
-  const W=[12,10,24,8,8,9,11,11,11,28];
-  const sheets=[{name:'Özet',rows:ozet,widths:[24,14,13,13,13]},{name:'Tümü',rows:all,widths:[22,...W]},...P.map(p=>({name:p.name,rows:[head,...p.list.map(e=>row(e,false)),tot(p,[]).slice(0)],widths:W}))];
-  const b=workbook(sheets);const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=`mesai-${per}${ui.loc?'-'+locName(ui.loc).replace(/[^\wçğıöşüÇĞİÖŞÜ]+/g,'-'):''}.xlsx`;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},800);toast('Excel dosyası indirildi')}
+  const row=(e,withName)=>{const c=calc(e);const r=[xDate(e.date),GUN[dow(e.date)]+(e.holiday?' (tatil)':''),locName(e.locId),xTime(e.start),xTime(e.end),{v:+e.brk||0,s:0},xN(c.n),c.ot>0?xN(c.ot,7):'',e.note||''];return withName?[e.name,...r]:r};
+  const head=['Tarih','Gün','Lokasyon','Giriş','Çıkış','Mola (dk)','Normal saat','Mesai saati','Not'].map(H);
+  const tot=(n,ot,pre)=>[...pre,{t:'TOPLAM',s:6},{t:'',s:6},{t:'',s:6},{t:'',s:6},{t:'',s:6},{t:'',s:6},xN(n,5),xN(ot,5),{t:'',s:6}];
+  const W=[12,12,24,8,8,9,11,11,28];
+  const one=p=>({name:p.name,rows:[head,...p.list.map(e=>row(e,false)),tot(p.n,p.ot,[])],widths:W});
+  let sheets;
+  if(!isAdmin())sheets=[one(P[0])];
+  else{
+    const all=monthEntries().slice().sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:a.name.localeCompare(b.name,'tr'));
+    let N=0,O=0;for(const e of all){const c=calc(e);N+=c.n;O+=c.ot}
+    const ozet=[[H('Çalışan'),H('Gün'),H('Normal saat'),H('Mesai saati')],...P.map(p=>[p.name,{v:p.days.size,s:0},xN(p.n),xN(p.ot,7)]),[{t:'TOPLAM',s:6},{t:'',s:6},xN(N,5),xN(O,5)],[],[`Dönem: ${title}`]];
+    sheets=[{name:'Tümü',rows:[[H('Çalışan'),...head],...all.map(e=>row(e,true)),tot(N,O,[{t:'',s:6}])],widths:[22,...W]},{name:'Özet',rows:ozet,widths:[24,8,13,13]},...P.map(one)];
+  }
+  const b=workbook(sheets);const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=`mesai-${per}${!isAdmin()?'-'+myName().replace(/\s+/g,'-'):''}.xlsx`;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},800);toast('Excel dosyası indirildi')}
 
 // ---------- Ayarlar ----------
 function viewSet(){
