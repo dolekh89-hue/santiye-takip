@@ -887,14 +887,14 @@ function siteLong(s){openSheet(`<h3>🏗️ ${esc(s.name)}</h3><div class="mut">
   if('ontouchstart' in window){
     document.addEventListener('touchstart',e=>{if(e.touches.length!==1)return cancel();const el=find(e.target);if(!el)return;const t=e.touches[0];start(el,t.clientX,t.clientY)},{passive:true});
     document.addEventListener('touchmove',e=>{const t=e.touches[0];if(t)moved(t.clientX,t.clientY)},{passive:true});
-    document.addEventListener('touchend',e=>{cancel();if(lpFired){e.preventDefault()}},{passive:false});
+    document.addEventListener('touchend',e=>{cancel();if(lpFired){lpFired=false;e.preventDefault()}},{passive:false});
     document.addEventListener('touchcancel',cancel,{passive:true});
   }else{
     document.addEventListener('pointerdown',e=>{const el=find(e.target);if(el)start(el,e.clientX,e.clientY)},{passive:true});
     document.addEventListener('pointermove',e=>moved(e.clientX,e.clientY),{passive:true});
     document.addEventListener('pointerup',cancel,{passive:true});document.addEventListener('pointercancel',cancel,{passive:true});
   }
-  document.addEventListener('click',e=>{if(lpFired||Date.now()-lpAt<600){if(e.target.closest&&e.target.closest('#sheet'))return;lpFired=false;e.stopPropagation();e.preventDefault()}},true);
+  document.addEventListener('click',e=>{if(lpFired||Date.now()-lpAt<600){if(e.target.closest&&e.target.closest('#sheet'))return;lpFired=false;lpAt=0;e.stopPropagation();e.preventDefault()}},true);
   document.addEventListener('contextmenu',e=>{if(find(e.target))e.preventDefault()});}
 
 function logRow(l,siteName){return `<div${l.pending?' style="opacity:.6"':''}><span>${l.pending?'⏳ ':''}${siteName?`<span class="mut">${esc(siteName)} · </span>`:''}${esc(l.itemName)}${l.by?` <span class="who">${esc(l.by)}</span>`:''} <span class="${l.delta>=0?'pos':'neg'}">${l.delta>=0?'+':''}${l.delta}</span>${l.note?` <span class="mut">– ${esc(l.note)}</span>`:''}</span><span class="d">${fmtShort(l.t)}</span></div>`}
@@ -1041,8 +1041,8 @@ function itemForm(s,it){
       if(!name)return toast('Kalem adı yazın');if(total<=0)return toast('Toplam miktarı girin');
       if(it){const adm=isAdmin();if(done!==it.done)s.log.push(adm?{id:uid(),by:ME(),t:Date.now(),itemId:it.id,itemName:name,delta:num(done-it.done),note:'düzeltme'}:pLog({...it,name},num(done-it.done),'düzeltme'));Object.assign(it,{name,total,unit,zone,updated:Date.now()});if(adm)it.done=Math.max(0,done);else if(done!==it.done)toast('Yapılan miktar değişikliği admin onayı bekliyor ⏳')}
       else{const adm=isAdmin();const ni={id:uid(),name,total,done:adm?Math.max(0,done):0,unit,zone,created:Date.now(),updated:Date.now()};s.items.push(ni);if(done)s.log.push(adm?{id:uid(),by:ME(),t:Date.now(),itemId:ni.id,itemName:name,delta:done,note:'başlangıç'}:pLog(ni,done,'başlangıç'))}
-      save();closeSheet();render();toast(it?'Kaydedildi':'Kalem eklendi')};
-    const d=sh.querySelector('#fDel');if(d)d.onclick=()=>{if(!confirm(`"${it.name}" silinsin mi?`))return;tomb(it.id);s.items=s.items.filter(x=>x!==it);save();closeSheet();render();toast('Silindi')};
+      save();closeSheet();render(true);toast(it?'Kaydedildi':'Kalem eklendi')};
+    const d=sh.querySelector('#fDel');if(d)d.onclick=()=>{if(!confirm(`"${it.name}" silinsin mi?`))return;tomb(it.id);s.items=s.items.filter(x=>x!==it);save();closeSheet();render(true);toast('Silindi')};
   });
 }
 function progressForm(s,it){
@@ -1050,7 +1050,7 @@ function progressForm(s,it){
   openSheet(`<h3>${icon(it.name)} ${esc(it.name)}</h3><div class="mut">Toplam ${fmtN(it.total)} · Yapılan ${fmtN(it.done)} · <span style="color:var(--warn)">Kalan ${fmtN(left)} ${esc(uLabel(unitOf(it)))}</span></div><label>Bugün yapılan (${esc(uLabel(unitOf(it)))})</label><input id="fN" type="text" inputmode="decimal" placeholder="${unitOf(it)==='adet'?'Örn: 4':'Örn: 85'}"><div class="qrow">${(unitOf(it)==='adet'?[1,5,10]:[10,50,100]).map(q=>`<button data-q="${q}">+${q}</button>`).join('')}<button data-q="${left}" data-all="1">Hepsi (${fmtN(left)})</button></div><label>Not (isteğe bağlı)</label><input id="fNote" placeholder="Örn: 2. kat koridor"><div class="mut" style="margin-top:6px;font-size:12px">Kayıt zamanı: ${fmt(Date.now())}</div><button class="btn" id="fOk">Kaydet</button><div class="qrow"><button id="fMinus" style="color:var(--bad)">Eksilt (−)</button><button id="fEdit">✎ Düzenle</button></div>`,sh=>{
     const n=sh.querySelector('#fN');setTimeout(()=>n.focus(),250);
     sh.querySelectorAll('[data-q]').forEach(b=>b.onclick=()=>{n.value=b.dataset.all?left:num(num(n.value)+(+b.dataset.q))});
-    const apply=sign=>{const v=num(n.value);if(!v)return toast('Miktar girin');addProgress(s,it,sign*v,sh.querySelector('#fNote').value.trim());closeSheet();render()};
+    const apply=sign=>{const v=num(n.value);if(!v)return toast('Miktar girin');addProgress(s,it,sign*v,sh.querySelector('#fNote').value.trim());closeSheet();render(true)};
     sh.querySelector('#fOk').onclick=()=>apply(1);
     sh.querySelector('#fMinus').onclick=()=>apply(-1);
     sh.querySelector('#fEdit').onclick=()=>{closeSheet();setTimeout(()=>itemForm(s,it),240)};
@@ -1121,7 +1121,7 @@ function runCommand(raw){
   closeSheet();
   if(/toplam/.test(text)){s.log.push({id:uid(),by:ME(),t:Date.now(),itemId:it.id,itemName:it.name,delta:0,note:`toplam ${it.total}→${n}`});it.total=n;it.updated=Date.now();save();toast(`${it.name}${it.zone?' ('+zoneName(s,it.zone)+')':''}: toplam ${n}`)}
   else{const neg=/(eksilt|çıkar|geri al|düş|iptal|sil|eksi)/.test(text);addProgress(s,it,neg?-n:n,(it.zone?zoneName(s,it.zone)+' · ':'')+'yazılı: '+raw)}
-  view.site=s.id;view.tab='home';if(it.zone){view.zsel=it.zone}render();return {ok:1};
+  view.site=s.id;view.tab='home';if(it.zone){view.zsel=it.zone}render(true);return {ok:1};
 }
 let rec=null;
 function stopRec(){if(rec){try{rec.abort()}catch(e){}rec=null}}
@@ -1277,9 +1277,9 @@ document.addEventListener('click',e=>{
     case'home':view.site=null;render();break;
     case'reorder':view.reorder=!view.reorder;render();break;
     case'mv':{const i=db.sites.findIndex(x=>x.id===el.dataset.id),j=i+(+el.dataset.d);if(j<0||j>=db.sites.length)break;[db.sites[i],db.sites[j]]=[db.sites[j],db.sites[i]];save();render();break}
-    case'flt':view.filter=el.dataset.f;render();break;
+    case'flt':view.filter=el.dataset.f;render(true);break;
     case'addItem':itemForm(s);break;
-    case'plus1':e.stopPropagation();{const it=s.items.find(x=>x.id===el.dataset.id);addProgress(s,it,1,'');render()}break;
+    case'plus1':e.stopPropagation();{const it=s.items.find(x=>x.id===el.dataset.id);addProgress(s,it,1,'');render(true)}break;
     case'item':{const it=s.items.find(x=>x.id===el.dataset.id);progressForm(s,it)}break;
     case'demo':demo();break;
     case'shareReport':shareText('Kalan iş raporu',reportText());break;
@@ -1310,10 +1310,10 @@ document.addEventListener('click',e=>{
     case'set':SET[el.dataset.k]=el.dataset.v;if(el.dataset.k==='design'){const D=DESIGNS[el.dataset.v];SET.accent=D.acc;SET.layout=D.lay;SET.theme=D.light?'light':'dark'}saveSet();break;
     case'install':if(installEvt){installEvt.prompt();installEvt.userChoice.finally(()=>{installEvt=null;render()})}break;
     case'sub':view.sub=el.dataset.v;render();break;
-    case'iflt':view.ifilter=el.dataset.f;render();break;
+    case'iflt':view.ifilter=el.dataset.f;render(true);break;
     case'addIssue':issueForm(s);break;
     case'issue':{const ss=site(el.dataset.sid),x=ss.issues.find(z=>z.id===el.dataset.id);issueForm(ss,x);break}
-    case'issDone':{e.stopPropagation();const ss=site(el.dataset.sid),x=ss.issues.find(z=>z.id===el.dataset.id);x.status='done';x.doneAt=Date.now();x.doneBy=ME();x.updated=Date.now();save();render();toast('Çözüldü olarak işaretlendi');break}
+    case'issDone':{e.stopPropagation();const ss=site(el.dataset.sid),x=ss.issues.find(z=>z.id===el.dataset.id);x.status='done';x.doneAt=Date.now();x.doneBy=ME();x.updated=Date.now();save();render(true);toast('Çözüldü olarak işaretlendi');break}
     case'openFolder':view.folder=el.dataset.f;render(true);break;
     case'closeFolder':view.folder=null;render(true);break;
     case'newFolder':{const n=(prompt('Klasör adı (örn: Teslim tutanakları)')||'').trim();if(!n)break;if(folders(s).has(n)){view.folder=n;render(true);break}(s.files=s.files||[]).push({id:uid(),folder:n,type:'folder',title:n,text:'',photo:'',by:ME(),t:Date.now(),updated:Date.now()});save();view.folder=n;render(true);break}
