@@ -289,7 +289,7 @@ function matrix(locId){
   for(const e of L){const k=(e.uid||'')+'|'+e.name;if(!rows.has(k))rows.set(k,{name:e.name,d:{},h:0,ot:0,n:0,days:new Set()});const r=rows.get(k),c=calc(e),day=+e.date.slice(8);
     r.d[day]=r.d[day]||{h:0,ot:0};r.d[day].h+=c.h;r.d[day].ot+=c.ot;r.h+=c.h;r.ot+=c.ot;r.n+=c.n;r.days.add(day)}
   return{n,rows:[...rows.values()].sort((a,b)=>a.name.localeCompare(b.name,'tr'))}}
-function viewTable(){
+function viewMatrix(){
   const locs=ui.loc?db.locations.filter(l=>l.id===ui.loc):db.locations;
   let out='';
   const sel=`<div style="padding:4px 16px" class="noprint"><select onchange="ui.loc=this.value;render()"><option value="">Tüm lokasyonlar</option>${db.locations.map(l=>`<option value="${l.id}" ${ui.loc===l.id?'selected':''}>${esc(l.name)}${l.active===false?' (pasif)':''}</option>`).join('')}</select></div>`;
@@ -302,28 +302,92 @@ function viewTable(){
       return `<tr>${s}<td>${r.days.size}</td><td>${fh(r.n)}</td><td class="ot">${fh(r.ot)}</td><td class="tot">${fh(r.h)}</td></tr>`}).join('');
     const sum=rows.length>1?`<tr class="sum"><td class="nm">TOPLAM</td>${Array.from({length:n},(_,i)=>{const t=rows.reduce((a,r)=>a+(r.d[i+1]?r.d[i+1].h:0),0);return `<td>${t?fh(t):''}</td>`}).join('')}<td>${T.days}</td><td>${fh(T.n)}</td><td>${fh(T.ot)}</td><td>${fh(T.h)}</td></tr>`:'';
     out+=`<div class="sec"><span>📍 ${esc(l.name)}</span><span class="mut">${rows.length} kişi · ${fh(T.h)} s · <span style="color:var(--warn)">+${fh(T.ot)}</span></span></div><div class="tw"><table class="mt"><thead><tr>${th}</tr></thead><tbody>${tr}${sum}</tbody></table></div>`}
-  return `${monNav()}<div class="pt">Mesai Tablosu – ${AYLAR[ui.m]} ${ui.y}</div>${sel}${whoSelect()}
-  ${out||`<div class="empty">${AYLAR[ui.m]} ${ui.y} için kayıt yok.</div>`}
-  ${out?`<div class="card noprint"><b>Dışa aktar</b><div class="mut" style="margin:4px 0 6px">Excel'de açılabilir dosyalar (normal mesai: ${settings().ws}–${settings().we}, sonrası fazla mesai)</div>
-  <div class="g2"><button class="btn g s" onclick="exportCSV('ozet')">📊 Özet tablo (Excel)</button><button class="btn g s" onclick="exportCSV('detay')">📋 Detaylı liste (Excel)</button></div>
-  <button class="btn g s w" onclick="window.print()">🖨️ Yazdır / PDF</button></div>`:''}`}
+  return out||`<div class="empty">${AYLAR[ui.m]} ${ui.y} için kayıt yok.</div>`}
 function download(name,text,type){const b=new Blob([text],{type});const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},500)}
-function exportCSV(kind){
-  const q=v=>{v=String(v??'');return /[;"\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
-  const lines=[];const per=`${ui.y}-${pad(ui.m+1)}`;
-  const locs=ui.loc?db.locations.filter(l=>l.id===ui.loc):db.locations;
-  if(kind==='ozet'){
-    for(const l of locs){const{n,rows}=matrix(l.id);if(!rows.length)continue;
-      lines.push(q(`${l.name} – ${AYLAR[ui.m]} ${ui.y}`));
-      const h=['Çalışan'];for(let d=1;d<=n;d++)h.push(d);h.push('Gün','Normal saat','Fazla mesai','Toplam saat');lines.push(h.map(q).join(';'));
-      for(const r of rows){const c=[r.name];for(let d=1;d<=n;d++)c.push(r.d[d]?fh(r.d[d].h):'');c.push(r.days.size,fh(r.n),fh(r.ot),fh(r.h));lines.push(c.map(q).join(';'))}
-      lines.push('')}
-  }else{
-    lines.push(['Tarih','Gün','Lokasyon','Çalışan','Başlangıç','Bitiş','Mola (dk)','Tatil','Normal saat','Fazla mesai','Toplam saat','Not','Giren'].join(';'));
-    for(const e of filtered().filter(e=>e.date.startsWith(per)&&(!ui.loc||e.locId===ui.loc))){const c=calc(e);
-      lines.push([e.date.split('-').reverse().join('.'),GUN[dow(e.date)],locName(e.locId),e.name,e.start,e.end,+e.brk||0,e.holiday?'Evet':'',fh(c.n),fh(c.ot),fh(c.h),e.note,e.by].map(q).join(';'))}
-  }
-  download(`mesai-${kind}-${per}.csv`,'﻿'+lines.join('\r\n'),'text/csv;charset=utf-8');toast('Dosya indirildi')}
+function monthEntries(){const pre=`${ui.y}-${pad(ui.m+1)}-`;return filtered().filter(e=>e.date.startsWith(pre)&&(!ui.loc||e.locId===ui.loc))}
+function byPerson(L){const m=new Map();for(const e of L){const k=(e.uid||'')+'|'+e.name;if(!m.has(k))m.set(k,{name:e.name,list:[]});m.get(k).list.push(e)}
+  const P=[...m.values()].sort((a,b)=>a.name.localeCompare(b.name,'tr'));
+  for(const p of P){p.list.sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:(a.start<b.start?-1:1));p.n=0;p.ot=0;p.h=0;p.days=new Set();for(const e of p.list){const c=calc(e);p.n+=c.n;p.ot+=c.ot;p.h+=c.h;p.days.add(e.date)}}
+  return P}
+const trD=s=>s.split('-').reverse().join('.');
+function viewPeople(){
+  const P=byPerson(monthEntries());if(!P.length)return `<div class="empty">${AYLAR[ui.m]} ${ui.y} için kayıt yok.</div>`;
+  return P.map(p=>`<div class="sec"><span>👷 ${esc(p.name)}</span><span class="mut">${p.days.size} gün · ${fh(p.h)} s · <span style="color:var(--warn)">+${fh(p.ot)} fazla</span></span></div>
+  <div class="tw"><table class="mt"><thead><tr><th class="nm">Tarih</th><th>Gün</th><th>Lokasyon</th><th>Giriş</th><th>Çıkış</th><th>Mola</th><th>Normal</th><th>Fazla</th><th>Toplam</th><th>Not</th></tr></thead><tbody>
+  ${p.list.map(e=>{const c=calc(e),w=dow(e.date)>=5||e.holiday;return `<tr onclick="openEntry('${e.id}')"><td class="nm">${trD(e.date)}</td><td class="${w?'we':''}">${GUN[dow(e.date)]}${e.holiday?' ★':''}</td><td style="text-align:left">${esc(locName(e.locId))}</td><td>${e.start}</td><td>${e.end}</td><td>${+e.brk||0} dk</td><td>${fh(c.n)}</td><td class="${c.ot>0?'ot':''}">${fh(c.ot)}</td><td class="tot">${fh(c.h)}</td><td style="text-align:left">${esc(e.note)}</td></tr>`}).join('')}
+  <tr class="sum"><td class="nm">TOPLAM</td><td>${p.days.size} gün</td><td></td><td></td><td></td><td></td><td>${fh(p.n)}</td><td>${fh(p.ot)}</td><td>${fh(p.h)}</td><td></td></tr></tbody></table></div>`).join('')}
+function viewTable(){
+  const sel=`<div style="padding:4px 16px" class="noprint"><select onchange="ui.loc=this.value;render()"><option value="">Tüm lokasyonlar</option>${db.locations.map(l=>`<option value="${l.id}" ${ui.loc===l.id?'selected':''}>${esc(l.name)}${l.active===false?' (pasif)':''}</option>`).join('')}</select></div>`;
+  const mode=ui.tmode||'kisi';
+  const has=monthEntries().length>0;
+  return `${monNav()}<div class="pt">Mesai Tablosu – ${AYLAR[ui.m]} ${ui.y}${ui.loc?' – '+esc(locName(ui.loc)):''}</div>
+  <div class="chips noprint"><button class="${mode==='kisi'?'on':''}" onclick="ui.tmode='kisi';render()">Kişi bazlı liste</button><button class="${mode==='cizelge'?'on':''}" onclick="ui.tmode='cizelge';render()">Aylık çizelge</button></div>
+  ${sel}${whoSelect()}
+  ${mode==='kisi'?viewPeople():viewMatrix()}
+  ${has?`<div class="card noprint"><b>Excel'e aktar</b><div class="mut" style="margin:4px 0 8px">Normal mesai ${settings().ws}–${settings().we}; öncesi ve sonrası fazla mesai. Dosyada "Özet", "Tümü" ve her kişi için ayrı sayfa olur.</div>
+  <button class="btn w" onclick="exportXLSX()">📗 Excel dosyası indir (.xlsx)</button>
+  <button class="btn g s w" onclick="window.print()">🖨️ Yazdır / PDF</button></div>`:''}`}
+
+// ---------- XLSX (kütüphanesiz) ----------
+const CRC=(()=>{const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c>>>0}return t})();
+function crc32(b){let c=0xFFFFFFFF;for(let i=0;i<b.length;i++)c=CRC[(c^b[i])&255]^(c>>>8);return(c^0xFFFFFFFF)>>>0}
+function zip(files){const enc=new TextEncoder(),parts=[],cen=[];let off=0;
+  for(const[name,str]of files){const nm=enc.encode(name),data=enc.encode(str),crc=crc32(data);
+    const h=new DataView(new ArrayBuffer(30));h.setUint32(0,0x04034b50,true);h.setUint16(4,20,true);h.setUint16(6,0x0800,true);h.setUint16(8,0,true);h.setUint32(14,crc,true);h.setUint32(18,data.length,true);h.setUint32(22,data.length,true);h.setUint16(26,nm.length,true);
+    parts.push(new Uint8Array(h.buffer),nm,data);
+    const c=new DataView(new ArrayBuffer(46));c.setUint32(0,0x02014b50,true);c.setUint16(4,20,true);c.setUint16(6,20,true);c.setUint16(8,0x0800,true);c.setUint32(16,crc,true);c.setUint32(20,data.length,true);c.setUint32(24,data.length,true);c.setUint16(28,nm.length,true);c.setUint32(42,off,true);
+    cen.push(new Uint8Array(c.buffer),nm);off+=30+nm.length+data.length}
+  const cs=cen.reduce((a,x)=>a+x.length,0),e=new DataView(new ArrayBuffer(22));e.setUint32(0,0x06054b50,true);e.setUint16(8,files.length,true);e.setUint16(10,files.length,true);e.setUint32(12,cs,true);e.setUint32(16,off,true);
+  return new Blob([...parts,...cen,new Uint8Array(e.buffer)],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'})}
+const xe=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])).replace(/[\x00-\x08\x0B\x0C\x0E-\x1F]/g,'');
+const colL=i=>{let s='';i++;while(i){const m=(i-1)%26;s=String.fromCharCode(65+m)+s;i=Math.floor((i-1)/26)}return s};
+// hücre: string | {v:number,s:stil} | {t:metin,s:stil}; stiller: 1 başlık,2 tarih,3 saat,4 sayı,5 kalın sayı,6 kalın metin,7 fazla mesai
+function sheetXml(rows,widths){
+  const cols=`<cols>${widths.map((w,i)=>`<col min="${i+1}" max="${i+1}" width="${w}" customWidth="1"/>`).join('')}</cols>`;
+  const data=rows.map((r,ri)=>`<row r="${ri+1}">${r.map((c,ci)=>{if(c==null||c==='')return '';const ref=colL(ci)+(ri+1);
+    if(typeof c==='object'&&typeof c.v==='number')return `<c r="${ref}" s="${c.s||0}"><v>${c.v}</v></c>`;
+    const t=typeof c==='object'?c.t:c,st=typeof c==='object'?c.s||0:0;return `<c r="${ref}" t="inlineStr" s="${st}"><is><t xml:space="preserve">${xe(t)}</t></is></c>`}).join('')}</row>`).join('');
+  return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>${cols}<sheetData>${data}</sheetData></worksheet>`}
+function workbook(sheets){
+  const st=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><numFmts count="3"><numFmt numFmtId="164" formatCode="dd.mm.yyyy"/><numFmt numFmtId="165" formatCode="hh:mm"/><numFmt numFmtId="166" formatCode="0.00"/></numFmts>
+<fonts count="3"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><color rgb="FFC65A00"/><name val="Calibri"/></font></fonts>
+<fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FFD9E2F3"/></patternFill></fill></fills>
+<borders count="2"><border/><border><left style="thin"><color rgb="FFB0B0B0"/></left><right style="thin"><color rgb="FFB0B0B0"/></right><top style="thin"><color rgb="FFB0B0B0"/></top><bottom style="thin"><color rgb="FFB0B0B0"/></bottom></border></borders>
+<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="8">
+<xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1"/>
+<xf numFmtId="0" fontId="1" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1"/>
+<xf numFmtId="164" fontId="0" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyBorder="1"/>
+<xf numFmtId="165" fontId="0" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyBorder="1"/>
+<xf numFmtId="166" fontId="0" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyBorder="1"/>
+<xf numFmtId="166" fontId="1" fillId="2" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1"/>
+<xf numFmtId="0" fontId="1" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1"/>
+<xf numFmtId="166" fontId="2" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyBorder="1"/></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`;
+  const used=new Set();const names=sheets.map(s=>{let n=s.name.replace(/[\[\]:*?\/\\]/g,' ').slice(0,31).trim()||'Sayfa';let b=n,i=2;while(used.has(n.toLowerCase()))n=b.slice(0,28)+' '+i++;used.add(n.toLowerCase());return n});
+  const files=[
+    ['[Content_Types].xml',`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>${sheets.map((_,i)=>`<Override PartName="/xl/worksheets/sheet${i+1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join('')}</Types>`],
+    ['_rels/.rels',`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>`],
+    ['xl/workbook.xml',`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>${names.map((n,i)=>`<sheet name="${xe(n)}" sheetId="${i+1}" r:id="rId${i+1}"/>`).join('')}</sheets></workbook>`],
+    ['xl/_rels/workbook.xml.rels',`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${sheets.map((_,i)=>`<Relationship Id="rId${i+1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${i+1}.xml"/>`).join('')}<Relationship Id="rId${sheets.length+1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>`],
+    ['xl/styles.xml',st],
+    ...sheets.map((s,i)=>[`xl/worksheets/sheet${i+1}.xml`,sheetXml(s.rows,s.widths)])];
+  return zip(files)}
+const xDate=s=>{const[y,m,d]=s.split('-').map(Number);return{v:(Date.UTC(y,m-1,d)-Date.UTC(1899,11,30))/864e5,s:2}};
+const xTime=s=>{const[h,m]=s.split(':').map(Number);return{v:(h*60+m)/1440,s:3}};
+const xN=(n,s=4)=>({v:Math.round(n*100)/100,s});
+const H=t=>({t,s:1});
+function exportXLSX(){
+  const P=byPerson(monthEntries());if(!P.length)return toast('Bu ay için kayıt yok');
+  const per=`${ui.y}-${pad(ui.m+1)}`,title=`${AYLAR[ui.m]} ${ui.y}${ui.loc?' – '+locName(ui.loc):''}`;
+  const row=(e,withName)=>{const c=calc(e);const r=[xDate(e.date),GUN[dow(e.date)]+(e.holiday?' (tatil)':''),locName(e.locId),xTime(e.start),xTime(e.end),{v:+e.brk||0,s:0},xN(c.n),c.ot>0?xN(c.ot,7):xN(0),xN(c.h),e.note||''];return withName?[e.name,...r]:r};
+  const head=['Tarih','Gün','Lokasyon','Giriş','Çıkış','Mola (dk)','Normal saat','Fazla mesai','Toplam saat','Not'].map(H);
+  const tot=(p,pre)=>[...pre,{t:'TOPLAM',s:6},{t:p.days.size+' gün',s:6},{t:'',s:6},{t:'',s:6},{t:'',s:6},{t:'',s:6},xN(p.n,5),xN(p.ot,5),xN(p.h,5),{t:'',s:6}];
+  const ozet=[[H('Çalışan'),H('Çalışılan gün'),H('Normal saat'),H('Fazla mesai'),H('Toplam saat')],...P.map(p=>[p.name,{v:p.days.size,s:0},xN(p.n),xN(p.ot,7),xN(p.h)])];
+  const G={n:P.reduce((a,p)=>a+p.n,0),ot:P.reduce((a,p)=>a+p.ot,0),h:P.reduce((a,p)=>a+p.h,0)};
+  ozet.push([{t:'GENEL TOPLAM',s:6},{t:'',s:6},xN(G.n,5),xN(G.ot,5),xN(G.h,5)],[],[`Dönem: ${title}`],[`Normal mesai: ${settings().ws}–${settings().we}, öncesi/sonrası ve Pazar/tatil fazla mesai`]);
+  const all=[[H('Çalışan'),...head]];for(const p of P){for(const e of p.list)all.push(row(e,true));all.push(tot(p,[{t:p.name,s:6}]))}
+  const W=[12,10,24,8,8,9,11,11,11,28];
+  const sheets=[{name:'Özet',rows:ozet,widths:[24,14,13,13,13]},{name:'Tümü',rows:all,widths:[22,...W]},...P.map(p=>({name:p.name,rows:[head,...p.list.map(e=>row(e,false)),tot(p,[]).slice(0)],widths:W}))];
+  const b=workbook(sheets);const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=`mesai-${per}${ui.loc?'-'+locName(ui.loc).replace(/[^\wçğıöşüÇĞİÖŞÜ]+/g,'-'):''}.xlsx`;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},800);toast('Excel dosyası indirildi')}
 
 // ---------- Ayarlar ----------
 function viewSet(){
