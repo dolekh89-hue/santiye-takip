@@ -230,7 +230,8 @@ select{appearance:none;-webkit-appearance:none}
 .calf{display:flex;gap:8px;align-items:center;margin-top:10px;font-size:11px}.calf button{background:var(--card2);border-radius:9px;padding:6px 10px;font-size:12px;font-weight:600}
 .rday{margin:8px 16px;background:var(--card);border-radius:var(--r);padding:12px}.rdh{display:flex;justify-content:space-between;font-weight:800;font-size:15px}.rdh .mut{font-weight:500;font-size:12px}.rdp{margin-top:10px;padding-top:8px;border-top:1px solid var(--line)}.rdn{display:flex;justify-content:space-between;font-size:14px;margin-bottom:4px}.rdn .mut{font-size:12px}.rdi{display:flex;justify-content:space-between;gap:8px;font-size:13px;padding:4px 0 4px 8px}.rdi b{white-space:nowrap}
 
-[data-act=item],[data-act=plus1]{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+#app,.dock{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}#app input,#app textarea{-webkit-user-select:text;user-select:text}
+#app button,#app [data-act]{touch-action:manipulation}
 </style>
 </head>
 <body>
@@ -859,16 +860,42 @@ function moveForm(s,it){const L=[...(s.zones||[]).map(z=>[z.id,z.name]),['','Gen
 function copyForm(s,it){const L=[...(s.zones||[]).map(z=>[z.id,z.name]),['','Genel']].filter(([id])=>!s.items.some(i=>i!==it&&norm(i.name)===norm(it.name)&&(i.zone||'')===id));
   openSheet(`<h3>⧉ Başka katlara kopyala</h3><div class="mut">"${esc(it.name)}" kalemi seçtiğiniz katlara eklenir (yapılan 0).</div><label>Toplam miktar</label><input id="cpN" inputmode="decimal" value="${it.total}">${L.map(([id,n])=>`<label class="sr" style="cursor:pointer"><input type="checkbox" data-z="${id}" style="width:22px;height:22px;margin:0"><span>${esc(n)}</span></label>`).join('')||'<div class="mut">Kopyalanacak kat yok.</div>'}<button class="btn" id="cpOk">Kopyala</button>`,sh=>sh.querySelector('#cpOk').onclick=()=>{const t=num(sh.querySelector('#cpN').value);if(t<=0)return toast('Miktar girin');let n=0;
     sh.querySelectorAll('[data-z]:checked').forEach(c=>{s.items.push({id:uid(),name:it.name,total:t,done:0,unit:it.unit||'adet',zone:c.dataset.z,created:Date.now(),updated:Date.now()});n++});if(!n)return toast('Kat seçin');save();closeSheet();render(true);toast(n+' kata kopyalandı')})}
-// uzun basma algılama
-{let lpT=null,lpX=0,lpY=0,lpFired=false;
-  const target=e=>{const el=e.target.closest('[data-act="item"],[data-act="plus1"]');if(!el||el.closest('#sheet')||view.tab!=='home'||!view.site)return null;return el};
-  document.addEventListener('pointerdown',e=>{const el=target(e);if(!el)return;lpFired=false;lpX=e.clientX;lpY=e.clientY;clearTimeout(lpT);
-    lpT=setTimeout(()=>{lpFired=true;const s=site(view.site),it=s&&s.items.find(i=>i.id===el.dataset.id);if(!it)return;if(navigator.vibrate)navigator.vibrate(30);itemMenu(s,it)},520)},{passive:true});
-  const cancel=()=>clearTimeout(lpT);
-  document.addEventListener('pointermove',e=>{if(Math.abs(e.clientX-lpX)>10||Math.abs(e.clientY-lpY)>10)cancel()},{passive:true});
-  document.addEventListener('pointerup',cancel,{passive:true});document.addEventListener('pointercancel',cancel,{passive:true});document.addEventListener('scroll',cancel,{passive:true});
-  document.addEventListener('click',e=>{if(lpFired){lpFired=false;e.stopPropagation();e.preventDefault()}},true);
-  document.addEventListener('contextmenu',e=>{if(target(e))e.preventDefault()});}
+function zoneLong(s,zid){const z=zoneOf(s,zid),nm=zoneName(s,zid),its=s.items.filter(i=>(i.zone||'')===zid);
+  openSheet(`<h3>📍 ${esc(nm)}</h3><div class="mut">${its.length} kalem · ${fmtN(zleft(its))} kaldı</div><div class="acts"><button data-m="add"><i>🆕</i>Kalem ekle</button><button data-m="goal"><i>🎯</i>Hedef</button><button data-m="issue"><i>⚠️</i>Sorun</button><button data-m="open"><i>📂</i>Katı aç</button>${z?'<button data-m="edit"><i>✎</i>Ad / sıra</button><button data-m="dup"><i>⧉</i>Katı kopyala</button>':''}${z&&isAdmin()?'<button data-m="del" style="color:var(--bad)"><i>🗑</i>Katı sil</button>':''}</div>`,sh=>sh.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>{const m=b.dataset.m;closeSheet();setTimeout(()=>{
+    if(m==='add'){const pz=view.zone;view.zone=zid;itemForm(s);view.zone=pz}
+    else if(m==='goal')goalForm({siteId:s.id,zone:zid});
+    else if(m==='issue'){view.sub='issues';render();issueForm(s,null,{loc:nm})}
+    else if(m==='open'){view.zone=zid;view.filter='all';render(true)}
+    else if(m==='edit'||m==='del')zoneMenu(s,z);
+    else if(m==='dup'){const n=(prompt(`"${nm}" katındaki ${its.length} kalem yeni bir kata kopyalansın.\nYeni kat adı:`,'')||'').trim();if(!n)return;let nz=(s.zones||[]).find(x=>norm(x.name)===norm(n));if(!nz){nz={id:uid(),name:n};s.zones.push(nz)}for(const i of its)if(!s.items.some(x=>x.zone===nz.id&&norm(x.name)===norm(i.name)))s.items.push({id:uid(),name:i.name,total:i.total,done:0,unit:i.unit||'adet',zone:nz.id,created:Date.now(),updated:Date.now()});s.updated=Date.now();save();render(true);toast(`${its.length} kalem "${n}" katına kopyalandı`)}},240)}))}
+function siteLong(s){openSheet(`<h3>🏗️ ${esc(s.name)}</h3><div class="mut">%${stats(s.items).leftPct} kaldı · ${s.items.length} kalem</div><div class="acts"><button data-m="open"><i>📂</i>Aç</button><button data-m="edit"><i>✎</i>Düzenle</button><button data-m="photo"><i>📷</i>Fotoğraf</button><button data-m="zone"><i>📍</i>Mahal ekle</button><button data-m="goal"><i>🎯</i>Hedef</button><button data-m="ip"><i>🌐</i>IP tablosu</button>${isAdmin()?'<button data-m="del" style="color:var(--bad)"><i>🗑</i>Sil</button>':''}</div>`,sh=>sh.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>{const m=b.dataset.m;closeSheet();setTimeout(()=>{
+    if(m==='open'){view.site=s.id;view.sub='items';view.zone='all';view.filter='all';render()}else if(m==='edit')siteForm(s);
+    else if(m==='photo')pickPhoto(900,d=>{s.photo=d;s.photoAt=Date.now();save();render(true);toast('Fotoğraf eklendi')});
+    else if(m==='zone'){view.site=s.id;view.sub='items';view.zone='all';render();zoneAdd(s)}else if(m==='goal')goalForm({siteId:s.id});
+    else if(m==='ip'){view.ipSite=s.id;view.ipcat='site';view.iptype='all';view.tab='ip';render()}else if(m==='del')delSiteFlow(s)},240)}))}
+// uzun basma algılama (iPhone için dokunma olayları + diğerleri için pointer)
+{let lpT=null,lpX=0,lpY=0,lpFired=false,lpAt=0;
+  const SEL='[data-act="item"],[data-act="plus1"],[data-act="zsel"],[data-act="zone"],[data-act="open"],[data-act="zAddItem"]';
+  const fire=el=>{const a=el.dataset.act;if(a==='open'){const s=site(el.dataset.id);if(s)siteLong(s);return true}
+    const s=view.site&&site(view.site);if(!s)return false;
+    if(a==='item'||a==='plus1'){const it=s.items.find(i=>i.id===el.dataset.id);if(it){itemMenu(s,it);return true}return false}
+    if(a==='zsel'||a==='zone'||a==='zAddItem'){if(el.dataset.z==='all')return false;zoneLong(s,el.dataset.z||'');return true}return false};
+  const start=(el,x,y)=>{lpFired=false;lpX=x;lpY=y;clearTimeout(lpT);lpT=setTimeout(()=>{if(fire(el)){lpFired=true;lpAt=Date.now();if(navigator.vibrate)navigator.vibrate(30)}},500)};
+  const find=t=>{const el=t&&t.closest&&t.closest(SEL);if(!el||el.closest('#sheet')||el.closest('.lay'))return null;if(el.dataset.act==='open'&&view.reorder)return null;return el};
+  const cancel=()=>{clearTimeout(lpT);lpT=null};
+  const moved=(x,y)=>{if(Math.abs(x-lpX)>14||Math.abs(y-lpY)>14)cancel()};
+  if('ontouchstart' in window){
+    document.addEventListener('touchstart',e=>{if(e.touches.length!==1)return cancel();const el=find(e.target);if(!el)return;const t=e.touches[0];start(el,t.clientX,t.clientY)},{passive:true});
+    document.addEventListener('touchmove',e=>{const t=e.touches[0];if(t)moved(t.clientX,t.clientY)},{passive:true});
+    document.addEventListener('touchend',e=>{cancel();if(lpFired){e.preventDefault()}},{passive:false});
+    document.addEventListener('touchcancel',cancel,{passive:true});
+  }else{
+    document.addEventListener('pointerdown',e=>{const el=find(e.target);if(el)start(el,e.clientX,e.clientY)},{passive:true});
+    document.addEventListener('pointermove',e=>moved(e.clientX,e.clientY),{passive:true});
+    document.addEventListener('pointerup',cancel,{passive:true});document.addEventListener('pointercancel',cancel,{passive:true});
+  }
+  document.addEventListener('click',e=>{if(lpFired||Date.now()-lpAt<600){if(e.target.closest&&e.target.closest('#sheet'))return;lpFired=false;e.stopPropagation();e.preventDefault()}},true);
+  document.addEventListener('contextmenu',e=>{if(find(e.target))e.preventDefault()});}
 
 function logRow(l,siteName){return `<div${l.pending?' style="opacity:.6"':''}><span>${l.pending?'⏳ ':''}${siteName?`<span class="mut">${esc(siteName)} · </span>`:''}${esc(l.itemName)}${l.by?` <span class="who">${esc(l.by)}</span>`:''} <span class="${l.delta>=0?'pos':'neg'}">${l.delta>=0?'+':''}${l.delta}</span>${l.note?` <span class="mut">– ${esc(l.note)}</span>`:''}</span><span class="d">${fmtShort(l.t)}</span></div>`}
 function shortName(n){const w=String(n).trim().split(/\s+/);return w[0]&&w[0].length>2?w[0]:String(n)}
