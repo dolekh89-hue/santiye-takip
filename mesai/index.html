@@ -146,7 +146,8 @@ const pad=n=>String(n).padStart(2,'0');
 const ymd=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
 const pd=s=>{const[y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d)};
 const dow=s=>(pd(s).getDay()+6)%7; // 0=Pzt … 6=Paz
-const fh=h=>{if(!h)return '0';const r=Math.round(h*100)/100;return String(r).replace('.',',')};
+// Saatleri saat:dakika olarak göster (2,83 değil 2:50)
+const fh=h=>{const m=Math.round((h||0)*60);return `${Math.floor(m/60)}:${pad(m%60)}`};
 const trDate=s=>{const d=pd(s);return `${d.getDate()} ${AYLAR[d.getMonth()]} ${d.getFullYear()}, ${['Pazar','Pazartesi','Salı','Çarşamba','Perşembe','Cuma','Cumartesi'][d.getDay()]}`};
 
 // ---------- Veri ----------
@@ -352,7 +353,7 @@ function sheetXml(rows,widths){
     const t=typeof c==='object'?c.t:c,st=typeof c==='object'?c.s||0:0;return `<c r="${ref}" t="inlineStr" s="${st}"><is><t xml:space="preserve">${xe(t)}</t></is></c>`}).join('')}</row>`).join('');
   return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>${cols}<sheetData>${data}</sheetData></worksheet>`}
 function workbook(sheets){
-  const st=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><numFmts count="3"><numFmt numFmtId="164" formatCode="dd.mm.yyyy"/><numFmt numFmtId="165" formatCode="hh:mm"/><numFmt numFmtId="166" formatCode="0.00"/></numFmts>
+  const st=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><numFmts count="3"><numFmt numFmtId="164" formatCode="dd.mm.yyyy"/><numFmt numFmtId="165" formatCode="hh:mm"/><numFmt numFmtId="166" formatCode="[h]:mm"/></numFmts>
 <fonts count="3"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><color rgb="FFC65A00"/><name val="Calibri"/></font></fonts>
 <fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FFD9E2F3"/></patternFill></fill></fills>
 <borders count="2"><border/><border><left style="thin"><color rgb="FFB0B0B0"/></left><right style="thin"><color rgb="FFB0B0B0"/></right><top style="thin"><color rgb="FFB0B0B0"/></top><bottom style="thin"><color rgb="FFB0B0B0"/></bottom></border></borders>
@@ -376,7 +377,7 @@ function workbook(sheets){
   return zip(files)}
 const xDate=s=>{const[y,m,d]=s.split('-').map(Number);return{v:(Date.UTC(y,m-1,d)-Date.UTC(1899,11,30))/864e5,s:2}};
 const xTime=s=>{const[h,m]=s.split(':').map(Number);return{v:(h*60+m)/1440,s:3}};
-const xN=(n,s=4)=>({v:Math.round(n*100)/100,s});
+const xN=(n,s=4)=>({v:Math.round(n*60)/1440,s}); // Excel saat:dakika ([h]:mm)
 const H=t=>({t,s:1});
 function exportXLSX(){
   const P=byPerson(monthEntries());if(!P.length)return toast('Bu ay için kayıt yok');
