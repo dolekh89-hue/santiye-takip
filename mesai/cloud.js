@@ -33,7 +33,7 @@ async function ensureAuth(){await authReady;if(!auth.currentUser)await A.signInA
 
 function docsOf(db){const m=new Map();
   (db.locations||[]).forEach((l,i)=>m.set('locations/'+l.id,{name:l.name||'',active:l.active!==false,order:i,created:l.created||0,by:l.by||''}));
-  for(const e of db.entries||[]){const d={loc:e.loc||'',locId:e.locId||'',uid:e.uid||'',name:e.name||'',date:e.date||'',start:e.start||'',end:e.end||'',brk:+e.brk||0,holiday:!!e.holiday,note:e.note||'',by:e.by||'',t:e.t||0,updated:e.updated||0};if(e.cardId)d.cardId=e.cardId;if(e.st)d.st=e.st;if(e.approvedBy){d.approvedBy=e.approvedBy;d.approvedAt=e.approvedAt||0}m.set('entries/'+e.id,d)}
+  for(const e of db.entries||[]){const d={loc:e.loc||'',locId:e.locId||'',uid:e.uid||'',name:e.name||'',date:e.date||'',endDate:e.endDate||'',start:e.start||'',end:e.end||'',brk:+e.brk||0,holiday:!!e.holiday,note:e.note||'',by:e.by||'',t:e.t||0,updated:e.updated||0};if(e.cardId)d.cardId=e.cardId;if(e.st)d.st=e.st;if(e.approvedBy){d.approvedBy=e.approvedBy;d.approvedAt=e.approvedAt||0}m.set('entries/'+e.id,d)}
   for(const c of db.cards||[])m.set('cards/'+c.id,{date:c.date||'',loc:c.loc||'',locId:c.locId||'',start:c.start||'',workers:c.workers||[],names:c.names||{},note:c.note||'',by:c.by||'',t:c.t||0});
   return m}
 function struct(){

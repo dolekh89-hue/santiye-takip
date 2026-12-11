@@ -171,23 +171,31 @@ const locList=()=>`<datalist id="locs">${locNames().map(n=>`<option value="${esc
 
 function calc(e){
   const tm=s=>{if(!s)return null;const[h,m]=s.split(':').map(Number);return h*60+m};
-  let a=tm(e.start),b=tm(e.end);if(a==null||b==null)return{h:0,ot:0,n:0};
-  if(b<=a)b+=1440; // gece vardiyası
+  let a=tm(e.start),b=tm(e.end);if(a==null||b==null||!e.date&&e.endDate)return{h:0,ot:0,n:0};
+  // Çıkış tarihi varsa ona göre, yoksa çıkış < giriş ise ertesi gün sayılır
+  if(e.endDate&&e.date&&e.endDate!==e.date){b+=Math.round((pd(e.endDate)-pd(e.date))/864e5)*1440}
+  else if(b<=a)b+=1440;
+  if(b<=a)return{h:0,ot:0,n:0};
   const tot=b-a;
   if(e.holiday)return{h:tot/60,ot:tot/60,n:0};
-  // İş başı–iş bitiş aralığı normal çalışmadır.
-  // Fazla mesai: bu aralığın dışında (iş bitişinden sonra / iş başından önce) çalışılan süre.
-  const st=settings();let ws=tm(st.ws)??510,we=tm(e.date&&dow(e.date)===5?(st.sat||'13:00'):st.we)??1080; // Cumartesi: iş başı–13.00if(we<=ws)we+=1440;
-  let inW=0;for(const k of[0,1440]){inW+=Math.max(0,Math.min(b,we+k)-Math.max(a,ws+k))}
-  const ot=Math.max(0,(b-a)-inW),n=inW;
+  // Her gün için normal çalışma aralığı: hafta içi iş başı–iş bitiş, cumartesi iş başı–13.00, pazar yok (tamamı mesai).
+  // Bu aralıkların dışında çalışılan her dakika mesaidir.
+  const st=settings(),ws=tm(st.ws)??510;let inW=0;
+  for(let k=0;k*1440<b;k++){
+    let dw=0;if(e.date){const d=pd(e.date);d.setDate(d.getDate()+k);dw=(d.getDay()+6)%7}
+    if(dw===6&&st.sundayOT!==false)continue;
+    const we=tm(dw===5?(st.sat||'13:00'):st.we)??1080;if(we<=ws)continue;
+    inW+=Math.max(0,Math.min(b,we+k*1440)-Math.max(a,ws+k*1440))}
+  const ot=Math.max(0,tot-inW),n=inW;
   return{h:(n+ot)/60,ot:ot/60,n:n/60}}
 
 // Kullanıcı yalnızca kendi kayıtlarını görür; admin herkesi görür
 // Onay: st='p' onay bekliyor, st='r' reddedildi, alan yoksa onaylı
 const approved=e=>!e.st;
 // Gece yarısını geçen çıkış: çıkış tarihi ertesi gün
-const overnight=e=>e.start&&e.end&&e.end<=e.start;
-const endDate=e=>{if(!overnight(e))return e.date;const d=pd(e.date);d.setDate(d.getDate()+1);return ymd(d)};
+const nextDay=s=>{const d=pd(s);d.setDate(d.getDate()+1);return ymd(d)};
+const endDate=e=>e.endDate||(e.start&&e.end&&e.end<=e.start&&e.date?nextDay(e.date):e.date);
+const overnight=e=>!!e.date&&endDate(e)!==e.date;
 const endTxt=e=>overnight(e)?`${e.end} <small style="color:var(--warn)">(${trD(endDate(e)).slice(0,5)})</small>`:e.end;
 const stTag=e=>e.st==='p'?'<span class="tag" style="background:#ffb02033;color:var(--warn)">⏳ Onay bekliyor</span>':e.st==='r'?'<span class="tag" style="background:#ff5d5d33;color:var(--bad)">✕ Reddedildi</span>':'';
 const pendingApprovals=()=>isAdmin()&&inGroup()?db.entries.filter(e=>e.st==='p'):[];
@@ -279,8 +287,9 @@ function openEntry(id){
   <fieldset ${ro?'disabled':''} style="border:0">
   <label class="f">Lokasyon (o gün gidilen yer)</label><input id="fLoc" list="locs" value="${esc(locName(v))}" placeholder="Örn. Eskişehir Jet Üssü">${locList()}
   ${who}<datalist id="names">${names}</datalist>
-  <label class="f">Tarih</label><input type="date" id="fDate" value="${v.date}" onchange="if(!${!!e})$('#fHol').checked=settings().sundayOT&&dow(this.value)===6;upd()">
-  <div class="g2"><div><label class="f">Giriş</label><input type="time" id="fS" value="${v.start}" oninput="upd()"></div><div><label class="f" style="color:var(--acc);font-weight:700">Çıkış</label><input type="time" id="fE" value="${v.end}" oninput="upd()" style="border-color:var(--acc)"></div></div>
+  <label class="f">Tarih</label><input type="date" id="fDate" value="${v.date}" onchange="if(!${!!e})$('#fHol').checked=settings().sundayOT&&dow(this.value)===6;$('#fED').dataset.m='';autoEnd('f');upd()">
+  <div class="g2"><div><label class="f">Giriş saati</label><input type="time" id="fS" value="${v.start}" oninput="autoEnd('f');upd()"></div><div></div></div>
+  <div class="g2"><div><label class="f" style="color:var(--acc);font-weight:700">Çıkış tarihi</label><input type="date" id="fED" value="${e?endDate(v):v.date}" onchange="this.dataset.m=1;upd()"></div><div><label class="f" style="color:var(--acc);font-weight:700">Çıkış saati</label><input type="time" id="fE" value="${v.end}" oninput="autoEnd('f');upd()" style="border-color:var(--acc)"></div></div>
   <label class="row" style="margin-top:12px"><input type="checkbox" id="fHol" ${v.holiday?'checked':''} onchange="upd()"><span>Pazar / resmi tatil <span class="mut">(tüm saatler mesai)</span></span></label>
   <label class="f">Not</label><input id="fNote" value="${esc(v.note)}" placeholder="İsteğe bağlı">
   </fieldset>
@@ -290,10 +299,13 @@ function openEntry(id){
   ${e&&!isAdmin()&&!e.st&&!e.cardId?`<div class="mut" style="margin-top:8px">Onaylı kayıt. Değiştirirseniz tekrar admin onayına gider.</div>`:''}
   ${e?`<div class="mut" style="margin-top:10px">Giren: ${esc(e.by||e.name)}${e.updated?' · '+new Date(e.updated).toLocaleString('tr-TR'):''}</div>`:''}`);
   upd()}
-function formVal(){return{date:$('#fDate').value,start:$('#fS').value,end:$('#fE').value,brk:0,holiday:$('#fHol').checked}}
-function upd(){const f=formVal(),c=calc(f);$('#fCalc').innerHTML=`<div><b style="color:var(--warn)">${fh(c.ot)} saat</b><small>Mesai</small>${overnight(f)&&f.date?`<small style="display:block;margin-top:4px">Çıkış ertesi gün: ${trD(endDate(f))} ${f.end}</small>`:''}</div>`}
+function formVal(){return{date:$('#fDate').value,endDate:$('#fED').value,start:$('#fS').value,end:$('#fE').value,brk:0,holiday:$('#fHol').checked}}
+// Çıkış saati girişten küçükse çıkış tarihini otomatik ertesi gün yap (elle değiştirilmediyse)
+function autoEnd(p){const D=p==='f'?$('#fDate'):null;const sd=p==='f'?D.value:p.date;const ed=$(p==='f'?'#fED':'#ed_'+p.id),s1=$(p==='f'?'#fS':'#s_'+p.id).value,e1=$(p==='f'?'#fE':'#e_'+p.id).value;
+  if(!ed||ed.dataset.m==='1'||!sd)return;ed.value=s1&&e1&&e1<=s1?nextDay(sd):sd}
+function upd(){const f=formVal(),c=calc(f);$('#fCalc').innerHTML=`<div><b style="color:var(--warn)">${fh(c.ot)} saat</b><small>Mesai</small><small style="display:block;margin-top:4px">${f.date&&f.start?trD(f.date)+' '+f.start:''}${f.end?' → '+trD(f.endDate||f.date)+' '+f.end:''} · toplam ${fh(c.h)}</small></div>`}
 function saveEntry(id){
-  const f=formVal();const date=$('#fDate').value,loc=$('#fLoc').value.trim();
+  const f=formVal();const date=$('#fDate').value,loc=$('#fLoc').value.trim();if(f.endDate&&(f.endDate<date||(f.endDate===date&&f.end&&f.end<=f.start)))return toast('Çıkış tarihi/saati girişten sonra olmalı');
   if(!loc)return toast('Lokasyon adını yazın');
   if(!date||!f.start||!f.end)return toast('Giriş ve çıkış saatini girin');
   let euid=myUid(),name=myName();
@@ -311,7 +323,7 @@ function saveEntry(id){
   db.entries.sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:(a.start<b.start?-1:1));
   save();closeSheet();ui.sel=date;const d=pd(date);ui.y=d.getFullYear();ui.m=d.getMonth();render();toast(!isAdmin()?'Admin onayına gönderildi':inGroup()?(navigator.onLine?'Kaydedildi ve gönderildi':'Cihaza kaydedildi · internet gelince gönderilecek'):'Kaydedildi')}
 function delEntry(id){if(!confirm('Bu mesai kaydı silinsin mi?'))return;db.entries=db.entries.filter(e=>e.id!==id);save();closeSheet();render();toast('Silindi')}
-function dupEntry(id){const e=db.entries.find(x=>x.id===id);const d=pd(e.date);d.setDate(d.getDate()+1);const n={...e,cardId:undefined,st:isAdmin()?'':'p',id:uid(),date:ymd(d),t:Date.now(),updated:Date.now(),by:myName(),holiday:settings().sundayOT&&dow(ymd(d))===6};db.entries.push(n);save();closeSheet();ui.sel=n.date;ui.y=d.getFullYear();ui.m=d.getMonth();render();toast('Ertesi güne kopyalandı')}
+function dupEntry(id){const e=db.entries.find(x=>x.id===id);const d=pd(e.date);d.setDate(d.getDate()+1);const n={...e,cardId:undefined,st:isAdmin()?'':'p',id:uid(),date:ymd(d),endDate:e.endDate?nextDay(e.endDate):'',t:Date.now(),updated:Date.now(),by:myName(),holiday:settings().sundayOT&&dow(ymd(d))===6};db.entries.push(n);save();closeSheet();ui.sel=n.date;ui.y=d.getFullYear();ui.m=d.getMonth();render();toast('Ertesi güne kopyalandı')}
 
 // ---------- Tablo ----------
 function download(name,text,type){const b=new Blob([text],{type});const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},500)}
@@ -435,12 +447,13 @@ function approveSel(ok){const ids=[...document.querySelectorAll('.apc:checked')]
   save();render();toast(ok?`${ids.length} kayıt onaylandı, tabloya eklendi`:`${ids.length} kayıt reddedildi`)}
 function fillBox(c,u){const id=c.id+'_'+u.replace(/\W/g,'');const fut=c.date>ymd(new Date());
   return `<div class="kc"><div class="kh"><div><b>📍 ${esc(locName(c))}</b><div class="mut">${shortDate(c.date)}${fut?' · yaklaşan':''}</div>${c.note?`<div class="mut">📝 ${esc(c.note)}</div>`:''}</div></div>
-  <div class="fb"><div><label class="f">Giriş</label><input type="time" id="s_${id}" value="${c.start||settings().ws}"></div><div><label class="f" style="color:var(--acc);font-weight:700">Çıkış saati</label><input type="time" id="e_${id}" value="" style="border-color:var(--acc)"></div></div>
+  <div class="fb"><div><label class="f">Giriş saati</label><input type="time" id="s_${id}" value="${c.start||settings().ws}" oninput="autoEnd({id:'${id}',date:'${c.date}'})"></div><div></div></div>
+  <div class="fb"><div><label class="f" style="color:var(--acc);font-weight:700">Çıkış tarihi</label><input type="date" id="ed_${id}" value="${c.date}" onchange="this.dataset.m=1"></div><div><label class="f" style="color:var(--acc);font-weight:700">Çıkış saati</label><input type="time" id="e_${id}" value="" style="border-color:var(--acc)" oninput="autoEnd({id:'${id}',date:'${c.date}'})"></div></div>
   <button class="btn w" onclick="saveCardTime('${c.id}','${u}','${id}')">Kaydet</button></div>`}
-function saveCardTime(cid,u,id){const c=db.cards.find(x=>x.id===cid);const st=$('#s_'+id).value,en=$('#e_'+id).value,brk=0;
+function saveCardTime(cid,u,id){const c=db.cards.find(x=>x.id===cid);const st=$('#s_'+id).value,en=$('#e_'+id).value,brk=0,ed=$('#ed_'+id).value||c.date;if(ed<c.date||(ed===c.date&&en&&en<=st))return toast('Çıkış tarihi/saati girişten sonra olmalı');
   if(!st||!en)return toast('Çıkış saatini yazın');
   const t=Date.now(),eid=cid+'_'+u;const ex=db.entries.find(e=>e.id===eid);
-  const rec={cardId:cid,loc:locName(c),locId:'',uid:u,name:wName(c,u),date:c.date,start:st,end:en,brk,holiday:settings().sundayOT&&dow(c.date)===6,note:'',by:myName(),updated:t};
+  const rec={cardId:cid,loc:locName(c),locId:'',uid:u,name:wName(c,u),date:c.date,endDate:ed,start:st,end:en,brk,holiday:settings().sundayOT&&dow(c.date)===6,note:'',by:myName(),updated:t};
   if(ex)Object.assign(ex,rec);else db.entries.push({id:eid,t,...rec});
   save();closeSheet();render();const k=calc(rec);toast(k.ot>0?`Kaydedildi: ${fh(k.ot)} saat mesai`:'Kaydedildi (mesai yok)')}
 function adminCard(c){const done=!c.workers.some(w=>!cardEntry(c,w));
@@ -456,7 +469,7 @@ function openCard(id){
   <label class="f">Giriş saati</label><input type="time" id="kS" value="${v.start||settings().ws}">
   ${mem.length>1?`<label class="f">Mesai yapan kişiler (kartı bu kişiler görür, çıkış saatini girer)</label><div class="pick">${mem.map(m=>`<label><input type="checkbox" class="kW" value="${m.uid}" data-n="${esc(m.name)}" ${v.workers.includes(m.uid)?'checked':''}>${esc(m.name)}${m.uid===myUid()?' (ben)':''}</label>`).join('')}</div>`
     :`<input type="checkbox" class="kW" value="${myUid()}" data-n="${esc(myName())}" checked style="display:none">`}
-  ${!c?`<label class="f" style="color:var(--acc);font-weight:700">Benim çıkış saatim (biliyorsanız)</label><input type="time" id="kE" value="" style="border-color:var(--acc)">`:''}
+  ${!c?`<div class="g2"><div><label class="f" style="color:var(--acc);font-weight:700">Çıkış tarihim</label><input type="date" id="kED" value="${v.date}" onchange="this.dataset.m=1"></div><div><label class="f" style="color:var(--acc);font-weight:700">Çıkış saatim (biliyorsanız)</label><input type="time" id="kE" value="" style="border-color:var(--acc)" oninput="const ed=$('#kED');if(ed.dataset.m!=='1')ed.value=this.value&&this.value<=$('#kS').value?nextDay($('#kD').value):$('#kD').value"></div></div>`:''}
   <label class="f">Not (isteğe bağlı)</label><input id="kT" value="${esc(v.note)}" placeholder="Örn. hangar bakım işi">
   <button class="btn w" onclick="saveCard('${id||''}')">${c?'Kaydet':'Kartı aç'}</button>
   ${c?`<button class="btn r w" onclick="delCard('${id}')">Kartı sil</button>`:''}`)}
@@ -470,10 +483,11 @@ function saveCard(id){
   const rec={date,loc,locId:'',start,workers,names,note:$('#kT').value.trim(),by:myName()};
   let cid=id;
   if(id){const c=db.cards.find(x=>x.id===id);Object.assign(c,rec);
-    for(const e of db.entries)if(e.cardId===id){e.loc=loc;e.locId='';e.date=date;e.holiday=settings().sundayOT&&dow(date)===6}}
+    for(const e of db.entries)if(e.cardId===id){if(e.endDate){const sh=Math.round((pd(date)-pd(e.date))/864e5),x=pd(e.endDate);x.setDate(x.getDate()+sh);e.endDate=ymd(x)}e.loc=loc;e.locId='';e.date=date;e.holiday=settings().sundayOT&&dow(date)===6}}
   else{cid=uid();db.cards.push({id:cid,t:Date.now(),...rec})}
-  const myEnd=$('#kE')&&$('#kE').value,me=myUid();
-  if(myEnd&&workers.includes(me)){const t=Date.now();db.entries.push({id:cid+'_'+me,t,cardId:cid,loc,locId:'',uid:me,name:myName(),date,start,end:myEnd,brk:0,holiday:settings().sundayOT&&dow(date)===6,note:'',by:myName(),updated:t})}
+  const myEnd=$('#kE')&&$('#kE').value,myED=($('#kED')&&$('#kED').value)||date,me=myUid();
+  if(myEnd&&(myED<date||(myED===date&&myEnd<=start)))return toast('Çıkış tarihi/saati girişten sonra olmalı');
+  if(myEnd&&workers.includes(me)){const t=Date.now();db.entries.push({id:cid+'_'+me,t,cardId:cid,loc,locId:'',uid:me,name:myName(),date,endDate:myED,start,end:myEnd,brk:0,holiday:settings().sundayOT&&dow(date)===6,note:'',by:myName(),updated:t})}
   pref.locName=loc;savePref();save();closeSheet();render();
   const others=workers.filter(w=>w!==me).length;toast(id?'Kart güncellendi':others?`Kart açıldı, ${others} kişiye gönderildi`:'Kart açıldı')}
 function delCard(id){const n=db.entries.filter(e=>e.cardId===id).length;if(!confirm(n?`Kart ve girilmiş ${n} mesai kaydı silinsin mi?`:'Kart silinsin mi?'))return;
